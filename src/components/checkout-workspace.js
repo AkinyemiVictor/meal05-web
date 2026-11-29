@@ -10,6 +10,7 @@ export default function CheckoutWorkspace({
   deliveryCity,
   dispatchOptionId,
   dispatchOptions,
+  deliveryLocation,
   fulfillmentType,
   onFulfillmentChange,
   firstOrderDeliveryPromo = false,
@@ -20,6 +21,7 @@ export default function CheckoutWorkspace({
   onDispatchChange,
 }) {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [validationIssues, setValidationIssues] = useState([]);
 
   return (
     <div className="checkout-grid">
@@ -27,6 +29,7 @@ export default function CheckoutWorkspace({
         deliverySettings={deliverySettings}
         selectedDispatchOptionId={dispatchOptionId}
         dispatchOptions={dispatchOptions}
+        deliveryLocation={deliveryLocation}
         fulfillmentType={fulfillmentType}
         onFulfillmentChange={onFulfillmentChange}
         pickupLocations={pickupLocations}
@@ -36,6 +39,7 @@ export default function CheckoutWorkspace({
         onDispatchChange={onDispatchChange}
         firstOrderDeliveryPromo={firstOrderDeliveryPromo}
         onProcessingChange={setIsProcessing}
+        onValidationIssuesChange={setValidationIssues}
       />
       <CheckoutSummary
         deliverySettings={deliverySettings}
@@ -46,6 +50,7 @@ export default function CheckoutWorkspace({
         firstOrderDeliveryPromo={firstOrderDeliveryPromo}
         isProcessing={isProcessing}
         submitFormId="checkout-order-form"
+        validationIssues={validationIssues}
       />
     </div>
   );

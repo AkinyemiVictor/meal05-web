@@ -39,6 +39,22 @@ const textStatus = (value) =>
 const formatLineQuantity = (value) =>
   new Intl.NumberFormat("en-NG", { maximumFractionDigits: 3 }).format(Number(value) || 0);
 
+const formatDateTimeOrPending = (value) =>
+  value ? adminFormatters.dateTime(value) : "Not yet scheduled";
+
+const deliverySlotLabel = (value) => {
+  if (value === "delivery-24-hours") return "Within 24 hours";
+  if (value === "delivery-48-hours") return "Within 48 hours";
+  return "Not recorded";
+};
+
+const mapLinkForOrder = (order) => {
+  const latitude = Number(order?.deliveryLatitude);
+  const longitude = Number(order?.deliveryLongitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return "";
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+};
+
 const statusTone = (value) => {
   const normalized = String(value || "").toLowerCase();
   if (["confirmed", "paid", "delivered", "completed"].includes(normalized)) return styles.good;
@@ -208,6 +224,15 @@ export default async function AdminOrdersPage({ searchParams }) {
               />
 
               <section className={styles.coreSection}>
+                <div className={styles.sectionTitle}><h3>Customer contact</h3></div>
+                <dl className={styles.orderFacts}>
+                  <div><dt>Order-time name</dt><dd>{order.contactName || order.customer || "Not recorded"}</dd></div>
+                  <div><dt>Phone</dt><dd>{order.contactPhone || "Not recorded"}</dd></div>
+                  <div><dt>Email</dt><dd>{order.contactEmail || "Not recorded for this order"}</dd></div>
+                </dl>
+              </section>
+
+              <section className={styles.coreSection}>
                 <div className={styles.sectionTitle}>
                   <h3>Items</h3>
                   <span>{selectedDetail.items.length} line{selectedDetail.items.length === 1 ? "" : "s"}</span>
@@ -227,6 +252,9 @@ export default async function AdminOrdersPage({ searchParams }) {
                           </>
                         ) : null}
                         {item.fulfillmentNote ? <small>Note: {item.fulfillmentNote}</small> : null}
+                        {item.procurementMode === "tag" ? (
+                          <small>Tag Buy snapshot: batch {item.tagBatchId || "not recorded"}{item.tagPriceSnapshot != null ? ` · ${adminFormatters.currency(item.tagPriceSnapshot)}` : ""}</small>
+                        ) : null}
                       </div>
                       <b aria-label="Line total">{adminFormatters.currency(item.lineTotal)}</b>
                     </article>
@@ -237,10 +265,70 @@ export default async function AdminOrdersPage({ searchParams }) {
 
               <section className={styles.coreSection}>
                 <div className={styles.sectionTitle}><h3>{order.fulfillmentType === "pickup" ? "Collection" : "Delivery"}</h3></div>
-                <p className={styles.address}>{order.deliveryAddress || (order.fulfillmentType === "pickup" ? "Pickup location is recorded in fulfilment details." : "No delivery address recorded.")}</p>
-                {order.deliveryInstructions ? <p className={styles.muted}>Instructions: {order.deliveryInstructions}</p> : null}
-                {order.customerNote ? <p className={styles.muted}>Customer note: {order.customerNote}</p> : null}
+                {order.fulfillmentType === "pickup" ? (
+                  order.pickupLocation ? (
+                    <dl className={styles.orderFacts}>
+                      <div><dt>Pickup station</dt><dd>{order.pickupLocation.name || "Not recorded"}</dd></div>
+                      <div><dt>Address</dt><dd>{order.pickupLocation.address || "Not recorded"}</dd></div>
+                      <div><dt>Operating hours</dt><dd>{order.pickupLocation.hours || "Not recorded"}</dd></div>
+                      {order.pickupLocation.instructions ? <div className={styles.orderFactsWide}><dt>Collection instructions</dt><dd>{order.pickupLocation.instructions}</dd></div> : null}
+                    </dl>
+                  ) : <p className={styles.address}>{order.deliveryAddress || "Pickup station details are unavailable for this historical order."}</p>
+                ) : (
+                  <>
+                    <p className={styles.address}>{order.deliveryAddress || "No delivery address recorded."}</p>
+                    <dl className={styles.orderFacts}>
+                      <div><dt>Address label</dt><dd>{order.deliveryAddressLabel || "Not recorded"}</dd></div>
+                      <div><dt>House / building</dt><dd>{order.deliveryHouseNumber || "Not recorded"}</dd></div>
+                      <div><dt>Street / estate / area</dt><dd>{order.deliveryStreet || "Not recorded"}</dd></div>
+                      <div><dt>City / LGA</dt><dd>{order.deliveryCity || "Not recorded for this historical order"}</dd></div>
+                      <div><dt>Delivery zone</dt><dd>{order.deliveryZoneName || "Not recorded"}</dd></div>
+                      <div><dt>Checkout delivery partner</dt><dd>{order.selectedDeliveryPartner?.name || "Not recorded"}</dd></div>
+                      <div className={styles.orderFactsWide}><dt>Landmark / directions</dt><dd>{order.deliveryLandmark || order.deliveryInstructions || "Not recorded"}</dd></div>
+                    </dl>
+                    {mapLinkForOrder(order) ? <a className={styles.mapLink} href={mapLinkForOrder(order)} target="_blank" rel="noreferrer">Open confirmed delivery pin in Maps</a> : <p className={styles.muted}>No confirmed coordinates were saved for this historical order.</p>}
+                  </>
+                )}
               </section>
+
+              {order.fulfillmentType !== "pickup" ? (
+                <section className={styles.coreSection}>
+                  <div className={styles.sectionTitle}><h3>Delivery timing</h3></div>
+                  <dl className={styles.orderFacts}>
+                    <div><dt>Customer-requested window</dt><dd>{deliverySlotLabel(order.deliverySlot)}</dd></div>
+                    <div><dt>Confirmed operational schedule</dt><dd>{order.operationalSchedule?.windowStart && order.operationalSchedule?.windowEnd ? `${formatDateTimeOrPending(order.operationalSchedule.windowStart)} – ${formatDateTimeOrPending(order.operationalSchedule.windowEnd)}` : formatDateTimeOrPending(order.operationalSchedule?.plannedStartTime)}</dd></div>
+                    {order.operationalSchedule?.routeCode ? <div><dt>Dispatch route</dt><dd>{order.operationalSchedule.routeCode}</dd></div> : null}
+                  </dl>
+                </section>
+              ) : null}
+
+              {order.customerNote ? (
+                <section className={styles.coreSection}>
+                  <div className={styles.sectionTitle}><h3>Customer instructions</h3></div>
+                  <p className={styles.address}>{order.customerNote}</p>
+                </section>
+              ) : null}
+
+              {order.procurementMode === "tag" || selectedDetail.items.some((item) => item.procurementMode === "tag") ? (
+                <section className={styles.coreSection}>
+                  <div className={styles.sectionTitle}><h3>Tag Buy information</h3></div>
+                  <dl className={styles.orderFacts}>
+                    <div><dt>Procurement mode</dt><dd>{textStatus(order.procurementMode)}</dd></div>
+                    <div><dt>Customer acknowledgement</dt><dd>{order.tagAcknowledgedAt ? adminFormatters.dateTime(order.tagAcknowledgedAt) : "Not recorded"}</dd></div>
+                  </dl>
+                  <div className={styles.tagSnapshots}>
+                    {selectedDetail.items.filter((item) => item.procurementMode === "tag").map((item) => (
+                      <article key={`tag-${item.id}`}>
+                        <strong>{item.productName}</strong>
+                        <span>Batch: {item.tagBatchId || "Not recorded"}</span>
+                        <span>Tag price: {item.tagPriceSnapshot != null ? adminFormatters.currency(item.tagPriceSnapshot) : "Not recorded"}</span>
+                        <span>Batch closes: {item.tagClosesAtSnapshot ? adminFormatters.dateTime(item.tagClosesAtSnapshot) : "Not recorded"}</span>
+                        <span>Expected procurement: {item.expectedProcurementAtSnapshot ? adminFormatters.dateTime(item.expectedProcurementAtSnapshot) : "Not recorded"}</span>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
 
               {needsDeliveryTools ? (
                 <AdminOrderRiderAssignment order={order} riders={riderData.riders} assignment={deliveryAssignment} />

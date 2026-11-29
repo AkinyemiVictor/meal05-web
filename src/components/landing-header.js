@@ -11,8 +11,6 @@ const links = [
   ["#categories", "Categories"],
   ["#how", "How it works"],
   ["/shop", "Shop"],
-  ["#reviews", "Reviews"],
-  ["/landing#waitlist", "Waitlist"],
 ];
 
 export default function LandingHeader() {

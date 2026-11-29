@@ -59,6 +59,7 @@ export const buildCheckoutOrderRequest = ({
     deliveryAddressLabel: trimmedText(safeForm.addressLabel ?? safeForm.deliveryAddressLabel) || "Home",
     deliveryContactName: trimmedText(safeForm.fullName ?? safeForm.deliveryContactName),
     deliveryContactPhone: trimmedText(safeForm.phone ?? safeForm.deliveryContactPhone),
+    deliveryContactEmail: trimmedText(safeForm.email ?? safeForm.deliveryContactEmail).toLowerCase(),
     deliveryCity: trimmedText(safeForm.city ?? safeForm.deliveryCity),
     deliverySlot: trimmedText(safeForm.deliverySlot) || "delivery-24-hours",
     fulfillmentType: fulfillmentType === "pickup" ? "pickup" : "delivery",
@@ -108,6 +109,33 @@ export const getCheckoutApiErrorMessage = (payload, fallback = "Unable to comple
   }
   const paths = issuePaths(payload);
 
+  if (payload?.code === "delivery_area_unavailable" || lower.includes("could not assign this location")) {
+    return "This delivery pin is outside our service area. Choose pickup or confirm a different location.";
+  }
+  if (payload?.code === "delivery_zone_error") {
+    return "We could not validate your delivery location right now. Please try again shortly.";
+  }
+  if (lower.includes("delivery partner") && (lower.includes("select") || lower.includes("unavailable"))) {
+    return "No delivery partner is available for this location. Choose pickup or try again later.";
+  }
+  if (lower.includes("pickup location") && (lower.includes("select") || lower.includes("unavailable"))) {
+    return "Please select an available pickup station.";
+  }
+  if (paths.some((path) => /delivery(latitude|longitude)/i.test(path))) {
+    return "Please confirm your delivery location on the map.";
+  }
+  if (paths.some((path) => /deliverycontactphone/i.test(path))) {
+    return "Please enter a valid delivery contact phone number.";
+  }
+  if (paths.some((path) => /deliveryhousenumber/i.test(path))) {
+    return "Please enter your house, flat, shop or gate number.";
+  }
+  if (paths.some((path) => /deliverystreet|deliveryaddress/i.test(path))) {
+    return "Please complete your delivery address.";
+  }
+  if (paths.some((path) => /deliverypartnerid/i.test(path))) {
+    return "Please select a delivery partner.";
+  }
   if (paths.some((path) => /delivery(address|street|house|latitude|longitude)/i.test(path))) {
     return "Please select a valid delivery address.";
   }

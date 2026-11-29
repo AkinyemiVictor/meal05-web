@@ -400,6 +400,14 @@ const ORDER_SELECT_CANDIDATES = [
   "id, user_id, total, status, payment_status, delivery_address, created_at",
 ];
 
+// Keep the queue query lean. The additional customer and location snapshots are
+// loaded only for the protected, individual-order workspace.
+const ORDER_DETAIL_SELECT_CANDIDATES = [
+  "id, user_id, total, subtotal, packaging_fee, delivery_fee, discount_total, promo_code, status, payment_status, payment_method, payment_reference, order_reference, delivery_status, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, delivery_slot, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, fulfillment_type, pickup_location_id, customer_note, delivery_instructions, procurement_mode, tag_acknowledged_at, created_at, updated_at",
+  "id, user_id, total, subtotal, packaging_fee, delivery_fee, discount_total, promo_code, status, payment_status, payment_method, payment_reference, order_reference, delivery_status, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_slot, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, fulfillment_type, pickup_location_id, customer_note, delivery_instructions, procurement_mode, tag_acknowledged_at, created_at, updated_at",
+  ...ORDER_SELECT_CANDIDATES,
+];
+
 const parseDateMs = (value) => {
   const ms = Date.parse(String(value || ""));
   return Number.isFinite(ms) ? ms : Number.NaN;
@@ -622,6 +630,22 @@ const mapOrderRecord = (row, userLookup, nowMs = Date.now()) => {
     paymentIsManual: isManualPaymentMethod(paymentMethod),
     deliveryStatus: String(row.delivery_status || "").trim(),
     deliveryAddress: String(row.delivery_address || ""),
+    deliveryHouseNumber: String(row.delivery_house_number || "").trim(),
+    deliveryStreet: String(row.delivery_street || "").trim(),
+    deliveryLandmark: String(row.delivery_landmark || "").trim(),
+    deliveryAddressLabel: String(row.delivery_address_label || "").trim(),
+    contactName: String(row.delivery_contact_name || "").trim(),
+    contactPhone: String(row.delivery_contact_phone || "").trim(),
+    contactEmail: String(row.delivery_contact_email || "").trim(),
+    deliveryCity: String(row.delivery_city || "").trim(),
+    deliverySlot: String(row.delivery_slot || "").trim(),
+    deliveryLatitude: toFiniteNumberOrNull(row.delivery_latitude),
+    deliveryLongitude: toFiniteNumberOrNull(row.delivery_longitude),
+    deliveryZoneName: String(row.delivery_zone_name || "").trim(),
+    deliveryPartnerId: String(row.delivery_partner_id || "").trim(),
+    pickupLocationId: row.pickup_location_id ?? null,
+    procurementMode: String(row.procurement_mode || "standard").trim().toLowerCase(),
+    tagAcknowledgedAt: row.tag_acknowledged_at || null,
     fulfillmentType: String(row.fulfillment_type || "delivery").trim().toLowerCase(),
     customerNote: String(row.customer_note || "").trim(),
     deliveryInstructions: String(row.delivery_instructions || "").trim(),
@@ -687,7 +711,7 @@ async function queryOrders(admin, { status = "all", paymentStatus = "all", from 
   return { rows, totalCount, usedSelect, lastError };
 }
 
-async function queryOrdersByIds(admin, orderIds = []) {
+async function queryOrdersByIds(admin, orderIds = [], selectCandidates = ORDER_SELECT_CANDIDATES) {
   const ids = uniqueStrings(orderIds);
   if (!ids.length) {
     return { rows: [], usedSelect: "", lastError: null };
@@ -697,7 +721,7 @@ async function queryOrdersByIds(admin, orderIds = []) {
   let usedSelect = "";
   let lastError = null;
 
-  for (const select of ORDER_SELECT_CANDIDATES) {
+  for (const select of selectCandidates) {
     const result = await admin
       .from("orders")
       .select(select)
@@ -1066,6 +1090,11 @@ const mapOrderItemRecord = (row) => {
     sizePreferenceLabel: ({ best_available: "Best available", smaller: "Smaller pieces", medium: "Medium pieces", larger: "Larger pieces" })[String(row?.size_preference || "").trim().toLowerCase()] || "",
     fulfillmentNote: String(row?.fulfillment_note || "").trim(),
     imageUrl: product?.main_image_url || row?.image_url || "",
+    procurementMode: String(row?.procurement_mode || "standard").trim().toLowerCase(),
+    tagBatchId: String(row?.tag_batch_id || "").trim(),
+    tagPriceSnapshot: row?.tag_price_snapshot == null ? null : toNumber(row.tag_price_snapshot),
+    tagClosesAtSnapshot: row?.tag_closes_at_snapshot || null,
+    expectedProcurementAtSnapshot: row?.expected_procurement_at_snapshot || null,
   };
 };
 
@@ -1077,7 +1106,7 @@ export async function loadOrderAdminDetail(orderId, { client = null } = {}) {
     return { order: null, items: [], supportCases: [], statusHistory: [], payment: null, warnings };
   }
 
-  const { rows, lastError } = await queryOrdersByIds(admin, [safeOrderId]);
+  const { rows, lastError } = await queryOrdersByIds(admin, [safeOrderId], ORDER_DETAIL_SELECT_CANDIDATES);
   if (lastError) warnings.push(`Order detail query failed: ${lastError.message}`);
   const userLookup = await loadUserLookup(admin, rows.map((row) => row?.user_id));
   const order = rows[0] ? mapOrderRecord(rows[0], userLookup, Date.now()) : null;
@@ -1088,6 +1117,7 @@ export async function loadOrderAdminDetail(orderId, { client = null } = {}) {
   let itemRows = [];
   let itemError = null;
   const itemSelectCandidates = [
+    "id, order_id, product_id, variant_id, product_name, variant_name, unit, quantity, price, size_preference, fulfillment_note, procurement_mode, tag_batch_id, tag_price_snapshot, tag_closes_at_snapshot, expected_procurement_at_snapshot",
     "id, order_id, product_id, variant_id, product_name, variant_name, unit, quantity, price, size_preference, fulfillment_note",
     "id, order_id, product_id, variant_id, quantity, price, size_preference, fulfillment_note",
     "id, order_id, product_id, quantity, price, size_preference, fulfillment_note",
@@ -1105,6 +1135,50 @@ export async function loadOrderAdminDetail(orderId, { client = null } = {}) {
     if (!isUnknownColumnError(result.error.message)) break;
   }
   if (itemError) warnings.push(`Order items query failed: ${itemError.message}`);
+
+  const [pickupResult, partnerResult, scheduleResult] = await Promise.all([
+    order.fulfillmentType === "pickup" && order.pickupLocationId
+      ? admin.from("pickup_locations").select("id, name, address, city, hours, instructions").eq("id", order.pickupLocationId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    order.fulfillmentType !== "pickup" && order.deliveryPartnerId
+      ? admin.from("delivery_partners").select("id, name").eq("id", order.deliveryPartnerId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    order.fulfillmentType !== "pickup"
+      ? admin.from("delivery_route_stops").select("id, delivery_window_start, delivery_window_end, delivery_routes(id, route_code, planned_start_time, status)").eq("order_id", safeOrderId).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (pickupResult.error && !isUnknownColumnError(pickupResult.error.message)) warnings.push(`Pickup location query failed: ${pickupResult.error.message}`);
+  if (partnerResult.error && !isUnknownColumnError(partnerResult.error.message)) warnings.push(`Delivery partner query failed: ${partnerResult.error.message}`);
+  if (scheduleResult.error && !isUnknownColumnError(scheduleResult.error.message)) warnings.push(`Operational schedule query failed: ${scheduleResult.error.message}`);
+
+  const route = Array.isArray(scheduleResult.data?.delivery_routes)
+    ? scheduleResult.data.delivery_routes[0]
+    : scheduleResult.data?.delivery_routes || null;
+  const enrichedOrder = {
+    ...order,
+    pickupLocation: pickupResult.data
+      ? {
+          id: pickupResult.data.id,
+          name: String(pickupResult.data.name || "").trim(),
+          address: String(pickupResult.data.address || "").trim(),
+          city: String(pickupResult.data.city || "").trim(),
+          hours: String(pickupResult.data.hours || "").trim(),
+          instructions: String(pickupResult.data.instructions || "").trim(),
+        }
+      : null,
+    selectedDeliveryPartner: partnerResult.data
+      ? { id: String(partnerResult.data.id || ""), name: String(partnerResult.data.name || "").trim() }
+      : null,
+    operationalSchedule: route || scheduleResult.data?.delivery_window_start || scheduleResult.data?.delivery_window_end
+      ? {
+          routeCode: String(route?.route_code || "").trim(),
+          routeStatus: String(route?.status || "").trim(),
+          plannedStartTime: route?.planned_start_time || null,
+          windowStart: scheduleResult.data?.delivery_window_start || null,
+          windowEnd: scheduleResult.data?.delivery_window_end || null,
+        }
+      : null,
+  };
 
   const productIds = uniqueStrings(
     itemRows.filter((row) => !String(row?.product_name || "").trim()).map((row) => row?.product_id)
@@ -1224,7 +1298,7 @@ export async function loadOrderAdminDetail(orderId, { client = null } = {}) {
   }
 
   return {
-    order,
+    order: enrichedOrder,
     items: itemRows.map((row) => mapOrderItemRecord({
       ...row,
       products: row?.products || productLookup.get(String(row?.product_id || "")) || null,

@@ -28,6 +28,7 @@ import {
 import FilterChips from "@/components/filter-chips";
 import HomeProductCollection from "@/components/home-product-collection";
 import HomeSeasonalBanner from "@/components/home-seasonal-banner";
+import LocationPicker from "@/components/location-picker";
 import MealKitComingSoon from "@/components/mealkit-coming-soon";
 import useCategories from "@/lib/use-categories";
 import { useCatalogProducts } from "@/lib/use-catalog-products";
@@ -305,6 +306,7 @@ export default function Home() {
 
   return (
     <main className="meal05-home-page relative min-h-screen bg-meal-mist text-meal-text">
+      <LocationPicker firstShoppingPrompt hideTrigger />
       <div className="mx-auto max-w-[1440px] pb-24 md:pb-0">
         {/* Mobile hero visible below the shared fixed header */}
         <section className="px-5 pb-4 pt-3 md:hidden" aria-label="Meal05 homepage hero">

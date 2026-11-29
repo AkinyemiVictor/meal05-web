@@ -13,6 +13,7 @@ import {
 import { buildSignInHref } from "@/lib/auth-redirect";
 import { shouldShowCommerceFooter } from "@/lib/commerce-chrome";
 import { BRAND_MARK_SRC, BRAND_WORDMARK_DARK_SRC } from "@/lib/theme-logo";
+import { MEAL05_TIKTOK_URL } from "@/lib/social-links";
 import { useCartHasItems } from "@/lib/use-cart-has-items";
 import NewsletterSignup from "@/components/newsletter-signup";
 
@@ -63,7 +64,7 @@ export default function Footer() {
               <a href="https://x.com/meal05_nigeria" target="_blank" rel="noreferrer" aria-label="X">
                 <IconBrandX aria-hidden="true" />
               </a>
-              <a href="https://www.tiktok.com/@meal05_nigeria" target="_blank" rel="noreferrer" aria-label="Meal05 on TikTok">
+              <a href={MEAL05_TIKTOK_URL} target="_blank" rel="noreferrer" aria-label="Meal05 on TikTok">
                 <IconBrandTiktok aria-hidden="true" />
               </a>
               <a href="https://www.instagram.com/meal05.nigeria/" target="_blank" rel="noreferrer" aria-label="Instagram">

@@ -1,4 +1,5 @@
 export const LOCATION_STORAGE_KEY = "meal05_location_preference";
+export const LOCATION_PROMPT_DISMISSED_KEY = "meal05_location_prompt_dismissed";
 export const LOCATION_EVENT = "meal05-location-changed";
 export const CURRENT_LOCATION_ID = "current_location";
 export const CURRENT_LOCATION_LABEL = "Current location";
@@ -7,6 +8,14 @@ const DEFAULT_CITY = "Ibadan";
 const MAX_SHORT_LABEL = 28;
 
 const normalizeText = (value) => String(value || "").trim();
+
+export const formatDeliveryAddress = ({ houseNumber, address, landmark } = {}) =>
+  [normalizeText(houseNumber), normalizeText(address), normalizeText(landmark)].filter(Boolean).join(", ");
+
+export const createDeliveryAddressFingerprint = (address) =>
+  formatDeliveryAddress(address)
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 
 const toTitleCase = (value) =>
   normalizeText(value)
@@ -134,6 +143,59 @@ export const readStoredLocationPreference = () => {
   }
 };
 
+export const hasValidLocationPreference = (preference = readStoredLocationPreference()) => {
+  const latitude = Number(preference?.coords?.latitude);
+  const longitude = Number(preference?.coords?.longitude);
+  return Boolean(preference?.serviceable && Number.isFinite(latitude) && Number.isFinite(longitude));
+};
+
+export const isReliableLocationAccuracy = (accuracy, maximumMetres = 1000) => {
+  const value = Number(accuracy);
+  return !Number.isFinite(value) || value <= maximumMetres;
+};
+
+export const createResolvedLocationPreference = ({ coordinates, zone, address, provider, timestamp = Date.now() } = {}) => {
+  const latitude = Number(coordinates?.latitude);
+  const longitude = Number(coordinates?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+
+  const confirmedAddress = normalizeText(address) || normalizeText(zone?.name) || "Selected location";
+  return {
+    type: "resolved",
+    label: confirmedAddress,
+    line: confirmedAddress,
+    mapLabel: confirmedAddress,
+    city: DEFAULT_CITY,
+    coords: { latitude, longitude },
+    zone: zone || null,
+    serviceable: true,
+    requiresAddressConfirmation: false,
+    pendingAddress: null,
+    pendingAddressFingerprint: "",
+    addressConfirmedAt: timestamp,
+    provider: normalizeText(provider) || "customer-confirmed",
+    timestamp,
+  };
+};
+
+export const hasDismissedLocationPrompt = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(LOCATION_PROMPT_DISMISSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+};
+
+export const dismissLocationPrompt = () => {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LOCATION_PROMPT_DISMISSED_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to dismiss location prompt", error);
+  }
+};
+
 export const dispatchLocationChanged = (detail) => {
   if (typeof window === "undefined") return;
 
@@ -148,10 +210,42 @@ export const persistLocationPreference = (preference) => {
   if (typeof window === "undefined" || !preference) return;
   try {
     window.localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(preference));
+    window.localStorage.removeItem(LOCATION_PROMPT_DISMISSED_KEY);
     dispatchLocationChanged({ preference });
   } catch (error) {
     console.warn("Unable to persist location preference", error);
   }
+};
+
+// Keep the previous pin only as a map starting point. It cannot be used for
+// pricing or order creation after the written delivery address changes.
+export const markLocationPreferenceForReconfirmation = (deliveryAddress) => {
+  if (typeof window === "undefined") return null;
+  const preference = readStoredLocationPreference();
+  const latitude = Number(preference?.coords?.latitude);
+  const longitude = Number(preference?.coords?.longitude);
+  if (!preference || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return preference;
+
+  const fingerprint = createDeliveryAddressFingerprint(deliveryAddress);
+  if (preference.requiresAddressConfirmation && preference.pendingAddressFingerprint === fingerprint) {
+    return preference;
+  }
+
+  const next = {
+    ...preference,
+    serviceable: false,
+    requiresAddressConfirmation: true,
+    pendingAddress: {
+      houseNumber: normalizeText(deliveryAddress?.houseNumber),
+      address: normalizeText(deliveryAddress?.address),
+      landmark: normalizeText(deliveryAddress?.landmark),
+      label: formatDeliveryAddress(deliveryAddress),
+    },
+    pendingAddressFingerprint: fingerprint,
+    addressChangedAt: Date.now(),
+  };
+  persistLocationPreference(next);
+  return next;
 };
 
 export const clearLocationPreference = () => {

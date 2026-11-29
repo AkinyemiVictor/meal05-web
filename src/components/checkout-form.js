@@ -36,7 +36,11 @@ import {
   normalizeServiceZoneFees,
   resolveDeliveryArea,
 } from "@/lib/delivery-settings";
-import { LOCATION_EVENT, readStoredLocationPreference } from "@/lib/location-preferences";
+import {
+  LOCATION_EVENT,
+  markLocationPreferenceForReconfirmation,
+  readStoredLocationPreference,
+} from "@/lib/location-preferences";
 import { formatQuantity, roundQuantity, validateVariantQuantity } from "@/lib/purchase-quantities";
 import { calculateOrderCapacity, formatCapacitySummary } from "@/lib/order-capacity";
 import { normalizeCartItems } from "@/lib/cart-items";
@@ -486,6 +490,7 @@ export default function CheckoutForm({
   onDispatchChange,
   firstOrderDeliveryPromo = false,
   onProcessingChange,
+  onValidationIssuesChange,
 }) {
   const router = useRouter();
   const formRef = useRef(null);
@@ -556,6 +561,28 @@ export default function CheckoutForm({
   );
   const usingNewAddress = fulfillmentType === "delivery" && (!savedAddresses.length || addressEntryMode === "new");
 
+  const validationIssues = useMemo(() => {
+    const fieldLabels = {
+      fullName: "Please enter your full name.",
+      email: "Please enter a valid email address.",
+      phone: "Please enter a valid phone number.",
+      pickupLocation: "Please select a pickup station.",
+      houseNumber: "Please enter your house, flat, shop or gate number.",
+      address: "Please complete your delivery address.",
+      landmark: "Please add a landmark or delivery direction.",
+      city: "Please select a serviceable delivery area.",
+      deliveryLocation: "Please confirm your delivery location on the map.",
+      dispatchPartner: "Please select a delivery partner.",
+      paymentMethod: "Please select an available payment method.",
+    };
+    const issues = Object.entries(errors).map(([field, message]) => ({
+      field,
+      message: message || fieldLabels[field],
+    }));
+    if (formError) issues.push({ field: "checkout", message: formError });
+    return issues;
+  }, [errors, formError]);
+
   useEffect(() => {
     const item = normalizeCartItems(readStoredCart()).find((row) => row.procurementMode === "tag" || row.procurement_mode === "tag");
     setTagCheckoutBatch(item?.tagBatch || item?.tag_batch || (item?.tagBatchId || item?.tag_batch_id ? {
@@ -577,7 +604,25 @@ export default function CheckoutForm({
   }, [defaultServiceCity, deliverySettings, serviceZoneOptions]);
 
   useEffect(() => {
-    const syncLocation = (event) => setCheckoutLocation(event?.detail?.preference ?? readStoredLocationPreference());
+    const syncLocation = (event) => {
+      const nextLocation = event?.detail?.preference ?? readStoredLocationPreference();
+      setCheckoutLocation(nextLocation);
+      const latitude = Number(nextLocation?.coords?.latitude);
+      const longitude = Number(nextLocation?.coords?.longitude);
+      if (
+        nextLocation?.serviceable &&
+        !nextLocation?.requiresAddressConfirmation &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude)
+      ) {
+        setErrors((prev) => {
+          if (!prev.deliveryLocation) return prev;
+          const next = { ...prev };
+          delete next.deliveryLocation;
+          return next;
+        });
+      }
+    };
     window.addEventListener(LOCATION_EVENT, syncLocation);
     return () => window.removeEventListener(LOCATION_EVENT, syncLocation);
   }, []);
@@ -703,6 +748,10 @@ export default function CheckoutForm({
   useEffect(() => {
     onProcessingChange?.(isProcessing);
   }, [isProcessing, onProcessingChange]);
+
+  useEffect(() => {
+    onValidationIssuesChange?.(validationIssues);
+  }, [onValidationIssuesChange, validationIssues]);
 
   const paymentGroups = useMemo(() => copy.checkout.paymentGroups || [], []);
   const gatewayPaymentMethods = useMemo(
@@ -848,7 +897,9 @@ export default function CheckoutForm({
       }
     }
 
+    const nextFormState = { ...formState, [name]: nextValue };
     setFormState((prev) => ({ ...prev, [name]: nextValue }));
+    setFormError(null);
 
     setErrors((prev) => {
       if (!prev[name]) return prev;
@@ -870,12 +921,22 @@ export default function CheckoutForm({
       setAddressEntryMode("new");
       setSelectedSavedAddressId("");
     }
+
+    if (fulfillmentType === "delivery" && ["address", "houseNumber", "landmark"].includes(name)) {
+      markLocationPreferenceForReconfirmation(nextFormState);
+    }
   };
 
   const handlePaymentGroupChange = (group) => {
     setPaymentStep("checkout");
     setTransferDetails(null);
     setFormError(null);
+    setErrors((prev) => {
+      if (!prev.paymentMethod) return prev;
+      const next = { ...prev };
+      delete next.paymentMethod;
+      return next;
+    });
     if (group === WALLET_PAYMENT_METHOD) {
       setFormState((prev) => ({ ...prev, paymentMethod: WALLET_PAYMENT_METHOD }));
       return;
@@ -903,12 +964,14 @@ export default function CheckoutForm({
         addressLabel: "Home",
       }));
       setErrors((prev) => {
-        if (!prev.address && !prev.houseNumber) return prev;
+        if (!prev.address && !prev.houseNumber && !prev.landmark) return prev;
         const next = { ...prev };
         delete next.address;
         delete next.houseNumber;
+        delete next.landmark;
         return next;
       });
+      markLocationPreferenceForReconfirmation({ ...formState, address: "", houseNumber: "", landmark: "" });
       return;
     }
 
@@ -925,12 +988,19 @@ export default function CheckoutForm({
       city: resolveCitySelection(match.city || defaultServiceCity, defaultServiceCity, serviceZoneOptions, deliverySettings),
     }));
     setErrors((prev) => {
-      if (!prev.address && !prev.houseNumber && !prev.city) return prev;
+      if (!prev.address && !prev.houseNumber && !prev.landmark && !prev.city) return prev;
       const next = { ...prev };
       delete next.address;
       delete next.houseNumber;
+      delete next.landmark;
       delete next.city;
       return next;
+    });
+    markLocationPreferenceForReconfirmation({
+      ...formState,
+      address: match.line,
+      houseNumber: match.houseNumber || formState.houseNumber,
+      landmark: match.landmark || formState.landmark,
     });
   };
 
@@ -984,7 +1054,16 @@ export default function CheckoutForm({
       const cityTrimmed = state.city.trim();
       const resolvedArea = resolveDeliveryArea(deliverySettings, cityTrimmed);
       if (!cityTrimmed) nextErrors.city = validation.required;
-      else if (!resolvedArea.available) nextErrors.city = cityServiceMessage || validation.required;
+      // Keep city/LGA mandatory as address metadata. The secured geographic pin
+      // remains authoritative for zone eligibility and delivery pricing.
+      else if (!resolvedArea.available && !checkoutLocation?.serviceable) nextErrors.city = cityServiceMessage || validation.required;
+      const latitude = Number(checkoutLocation?.coords?.latitude);
+      const longitude = Number(checkoutLocation?.coords?.longitude);
+      if (checkoutLocation?.requiresAddressConfirmation) {
+        nextErrors.deliveryLocation = "Your address changed. Reconfirm the delivery pin on the map.";
+      } else if (!checkoutLocation?.serviceable || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        nextErrors.deliveryLocation = "Confirm your exact delivery location on the map.";
+      }
       if (!selectedDispatchOption) nextErrors.dispatchPartner = "Select an available delivery partner.";
     } else if (!pickupLocationId) {
       nextErrors.pickupLocation = "Select a pickup location.";
@@ -1003,6 +1082,15 @@ export default function CheckoutForm({
       }
       if (state.cardCvc.replace(/\D/g, "").length !== 3) {
         nextErrors.cardCvc = validation.cardCvc;
+      }
+    }
+
+    if (selectedPaymentGroup === "gateway" && paymentProvidersStatus === "error") {
+      nextErrors.paymentMethod = "Payment methods could not be loaded. Please try again.";
+    } else if (selectedPaymentGroup === "gateway" && paymentProvidersStatus === "ready") {
+      const selectedMethod = transferPaymentMethods.find((method) => method.value === selectedGatewayPaymentMethod);
+      if (!selectedMethod?.available) {
+        nextErrors.paymentMethod = "The selected payment method is unavailable. Choose another option or try again later.";
       }
     }
 
@@ -1060,6 +1148,13 @@ export default function CheckoutForm({
 
   const handleDispatchChange = (event) => {
     onDispatchChange?.(event.target.value);
+    setFormError(null);
+    setErrors((prev) => {
+      if (!prev.dispatchPartner) return prev;
+      const next = { ...prev };
+      delete next.dispatchPartner;
+      return next;
+    });
   };
 
   const markOrderPaymentFailed = async (orderId, authToken = "", reason = "") => {
@@ -1302,13 +1397,13 @@ export default function CheckoutForm({
 
       // Improve UX: scroll to the first invalid field and focus it
       try {
-        const order = ["fullName", ...(fulfillmentType === "delivery" ? ["email"] : []), "phone", "pickupLocation", "houseNumber", "address", "landmark", "city", ...CARD_FIELDS];
+        const order = ["fullName", ...(fulfillmentType === "delivery" ? ["email"] : []), "phone", "pickupLocation", "houseNumber", "address", "landmark", "city", "deliveryLocation", "dispatchPartner", "paymentMethod", ...CARD_FIELDS];
         const firstInvalid = order.find((key) => fieldErrors[key]);
         const formEl = formRef.current;
         if (formEl && firstInvalid) {
           // Defer to next frame so error styles are applied before scrolling
           requestAnimationFrame(() => {
-            const inputEl = formEl.querySelector(`[name="${firstInvalid}"]`);
+            const inputEl = formEl.querySelector(`[name="${firstInvalid}"], [data-checkout-validation="${firstInvalid}"]`);
             const errorEl =
               formEl.querySelector(`#checkout-${firstInvalid}-error`) ||
               (firstInvalid === "city" ? formEl.querySelector("#checkout-city-service-alert") : null);
@@ -1389,8 +1484,14 @@ export default function CheckoutForm({
     const deliveryLocation = readStoredLocationPreference();
     const deliveryLatitude = Number(deliveryLocation?.coords?.latitude);
     const deliveryLongitude = Number(deliveryLocation?.coords?.longitude);
-    if (fulfillmentType === "delivery" && (!deliveryLocation?.serviceable || !Number.isFinite(deliveryLatitude) || !Number.isFinite(deliveryLongitude))) {
-      showSubmitError("Secure your exact delivery location before placing your order.");
+    if (fulfillmentType === "delivery" && (deliveryLocation?.requiresAddressConfirmation || !deliveryLocation?.serviceable || !Number.isFinite(deliveryLatitude) || !Number.isFinite(deliveryLongitude))) {
+      setErrors((prev) => ({
+        ...prev,
+        deliveryLocation: deliveryLocation?.requiresAddressConfirmation
+          ? "Your address changed. Reconfirm the delivery pin on the map."
+          : "Confirm your exact delivery location on the map.",
+      }));
+      scrollToSubmitFeedback();
       return;
     }
 
@@ -1866,7 +1967,7 @@ export default function CheckoutForm({
 
   const getFieldErrorId = (field) => (errors[field] ? `checkout-${field}-error` : undefined);
   const cityServiceMismatch =
-    Boolean(formState.city.trim()) && !deliveryArea.available;
+    Boolean(formState.city.trim()) && !deliveryArea.available && !checkoutLocation?.serviceable;
   const cityErrorId = getFieldErrorId("city");
   const cityFieldHasError = Boolean(cityErrorId) || cityServiceMismatch;
   const cityDescribedBy = (() => {
@@ -2143,7 +2244,11 @@ export default function CheckoutForm({
             )}
           </label>
         </div>
-        <div className="checkout-dispatch" aria-labelledby="checkout-dispatch-heading">
+        <div
+          className={`checkout-dispatch${errors.dispatchPartner ? " has-error" : ""}`}
+          aria-labelledby="checkout-dispatch-heading"
+          data-checkout-validation="dispatchPartner"
+        >
           <div className="checkout-dispatch__header">
             <div>
               <h3 id="checkout-dispatch-heading">Delivery fee for this address</h3>
@@ -2167,10 +2272,10 @@ export default function CheckoutForm({
                 <input
                   type="radio"
                   name="dispatchOption"
-                  value={option.id}
-                  checked={selectedDispatchOptionId === option.id}
-                  onChange={handleDispatchChange}
-                  disabled={!deliveryArea.available}
+                      value={option.id}
+                      checked={selectedDispatchOptionId === option.id}
+                      onChange={handleDispatchChange}
+                      disabled={!checkoutLocation?.serviceable || checkoutLocation?.requiresAddressConfirmation}
                 />
                 <span className="checkout-dispatch-card__body">
                   <span className="checkout-dispatch-card__topline">
@@ -2186,12 +2291,13 @@ export default function CheckoutForm({
                   <span className="checkout-dispatch-card__summary">{option.summary}</span>
                   <span className="checkout-dispatch-card__meta">
                     <span>{option.eta}</span>
-                    <strong>{deliveryArea.available ? formatProductPrice(option.fee) : "Select delivery area"}</strong>
+                        <strong>{checkoutLocation?.serviceable ? formatProductPrice(option.fee) : "Confirm location"}</strong>
                   </span>
                 </span>
               </label>
             ))}
           </div>
+          {errors.dispatchPartner ? <span className="checkout-field__error" id="checkout-dispatchPartner-error">{errors.dispatchPartner}</span> : null}
         </div>
             <label className="checkout-textarea">
               <span>{copy.checkout.labels.notes}</span>
@@ -2203,11 +2309,15 @@ export default function CheckoutForm({
                 placeholder={copy.checkout.placeholders.notes}
               />
             </label>
-            <div className="checkout-pin-confirmation">
+            <div
+              className={`checkout-pin-confirmation${errors.deliveryLocation ? " has-error" : ""}`}
+              data-checkout-validation="deliveryLocation"
+            >
               <span className="checkout-pin-confirmation__icon"><i className="fa-solid fa-location-dot" /></span>
-              <div><small>Delivery pin</small><strong>{checkoutLocation?.serviceable ? (checkoutLocation.line || checkoutLocation.zone?.name || "Location confirmed") : "Confirm location"}</strong></div>
+              <div><small>Delivery pin</small><strong>{checkoutLocation?.requiresAddressConfirmation ? "Address changed - reconfirm pin" : checkoutLocation?.serviceable ? (checkoutLocation.line || checkoutLocation.zone?.name || "Location confirmed") : "Confirm location"}</strong></div>
               <DeferredLocationPicker />
             </div>
+            {errors.deliveryLocation ? <span className="checkout-field__error" id="checkout-deliveryLocation-error">{errors.deliveryLocation}</span> : null}
           </>}
         {fulfillmentType === "pickup" ? (
           <div className="checkout-field-grid">
@@ -2237,7 +2347,7 @@ export default function CheckoutForm({
             {paymentHint}
           </p>
         ) : null}
-        <div className="checkout-payment-options checkout-payment-options--groups">
+        <div className="checkout-payment-options checkout-payment-options--groups" data-checkout-validation="paymentMethod">
           {paymentGroups.map((group) => {
             const active = selectedPaymentGroup === group.value;
             return (
@@ -2262,6 +2372,7 @@ export default function CheckoutForm({
             );
           })}
         </div>
+        {errors.paymentMethod ? <span className="checkout-field__error" id="checkout-paymentMethod-error">{errors.paymentMethod}</span> : null}
 
         {selectedPaymentGroup === "gateway" && paymentStep === "provider" ? (
           <div className="checkout-payment-provider-panel">

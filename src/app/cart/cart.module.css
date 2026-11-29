@@ -1068,8 +1068,29 @@
   }
 
   .cartThumbnail {
-    width: 92px;
-    min-height: 112px;
+    width: 82px;
+    min-height: 82px;
+    height: 82px;
+    align-self: start;
+  }
+
+  .cartInfo h3,
+  .cartWarning {
+    overflow-wrap: anywhere;
+  }
+
+  .cartControls {
+    gap: 0.5rem;
+  }
+
+  .cartLineTotal {
+    font-size: 1.04rem;
+    white-space: nowrap;
+  }
+
+  .removeButton {
+    min-height: 2rem;
+    white-space: nowrap;
   }
 
   .cartTitle {

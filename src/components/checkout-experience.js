@@ -34,6 +34,7 @@ export default function CheckoutExperience() {
   const [fulfillmentType, setFulfillmentType] = useState("delivery");
   const [dispatchOptions, setDispatchOptions] = useState([]);
   const [dispatchOptionId, setDispatchOptionId] = useState("");
+  const [deliveryLocation, setDeliveryLocation] = useState(null);
   const [pickupLocations, setPickupLocations] = useState([]);
   const [pickupLocationId, setPickupLocationId] = useState("");
   const [firstOrderDeliveryPromo, setFirstOrderDeliveryPromo] = useState(false);
@@ -86,7 +87,8 @@ export default function CheckoutExperience() {
     }).catch(() => {});
     const loadQuotes = () => {
       const location = readStoredLocationPreference();
-      if (!location?.serviceable || !location?.coords) { setDispatchOptions([]); setDispatchOptionId(""); return; }
+      setDeliveryLocation(location);
+      if (!location?.serviceable || location?.requiresAddressConfirmation || !location?.coords) { setDispatchOptions([]); setDispatchOptionId(""); return; }
       fetch("/api/fulfillment/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(location.coords) })
         .then(r => r.json()).then(data => { const quotes = data.quotes || []; setDispatchOptions(quotes); setDispatchOptionId(String((quotes.find(q => q.recommended) || quotes[0])?.id || "")); }).catch(() => setDispatchOptions([]));
     };
@@ -145,6 +147,7 @@ export default function CheckoutExperience() {
       deliveryCity={deliveryCity}
       dispatchOptionId={dispatchOptionId}
       dispatchOptions={dispatchOptions}
+      deliveryLocation={deliveryLocation}
       fulfillmentType={fulfillmentType}
       onFulfillmentChange={setFulfillmentType}
       firstOrderDeliveryPromo={firstOrderDeliveryPromo}

@@ -28,10 +28,12 @@ export default function CheckoutSummary({
   deliveryCity,
   selectedDispatchOptionId = "",
   dispatchOptions = [],
+  deliveryLocation = null,
   fulfillmentType = "delivery",
   firstOrderDeliveryPromo = false,
   isProcessing = false,
   submitFormId,
+  validationIssues = [],
 }) {
   const [items, setItems] = useState(() => normalizeCartItems(readStoredCart()));
   const [promoState, setPromoState] = useState(() => readStoredPromo());
@@ -49,7 +51,7 @@ export default function CheckoutSummary({
   const summaryConfig = useMemo(
     () => {
       const config = getDeliverySummaryConfig(deliverySettings, deliveryCity);
-      if (String(deliveryCity || "").trim() && !deliveryArea.available) {
+      if (String(deliveryCity || "").trim() && !deliveryArea.available && !deliveryLocation?.serviceable) {
         return { ...config, deliveryFee: 0 };
       }
       if (fulfillmentType === "pickup") return { ...config, deliveryFee: 0 };
@@ -57,13 +59,13 @@ export default function CheckoutSummary({
       const pricing = getFirstOrderDeliveryPricing(dispatchOption?.fee, firstOrderDeliveryPromo);
       return { ...config, deliveryFee: pricing.customerFee };
     },
-    [deliveryArea, deliverySettings, deliveryCity, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo]
+    [deliveryArea, deliverySettings, deliveryCity, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo, deliveryLocation]
   );
   const selectedDispatchOption = useMemo(
     () => dispatchOptions.find(option => String(option.id) === String(selectedDispatchOptionId)) || null,
     [dispatchOptions, selectedDispatchOptionId]
   );
-  const deliveryUnavailable = Boolean(String(deliveryCity || "").trim()) && !deliveryArea.available;
+  const deliveryUnavailable = Boolean(String(deliveryCity || "").trim()) && !deliveryArea.available && !deliveryLocation?.serviceable;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -228,6 +230,18 @@ export default function CheckoutSummary({
           <span className="checkout-alert__spinner" aria-hidden="true" />
           <p>{copy.checkout.status.processingSubtitle}</p>
         </div>
+      ) : null}
+
+      {validationIssues.length ? (
+        <section className="checkout-validation-summary" role="alert" aria-labelledby="checkout-validation-summary-heading">
+          <h3 id="checkout-validation-summary-heading">Before you can continue</h3>
+          <p>Complete the following to proceed to payment:</p>
+          <ul>
+            {validationIssues.map((issue, index) => (
+              <li key={`${issue.field || "issue"}-${index}`}>{issue.message}</li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {submitFormId ? (

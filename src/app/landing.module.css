@@ -25,7 +25,7 @@
 
 /* Four supplied hero slides: a portrait source is selected only when this
    layout turns the art into the full-page background. */
-.heroArt{overflow:hidden}.heroArt :global(.landing-hero-slideshow){position:absolute;inset:0}.heroArt :global(.landing-hero-slideshow__slide){position:absolute;inset:0;display:block;opacity:0;transition:opacity 800ms ease-in-out;will-change:opacity}.heroArt :global(.landing-hero-slideshow__slide.is-active){opacity:1}.heroArt :global(.landing-hero-slideshow__slide) img{display:block;width:100%;height:100%;object-fit:cover;border-radius:28px}.heroShade{z-index:1;pointer-events:none}.delivery,.discount{z-index:2}@media(max-width:1080px){.heroArt :global(.landing-hero-slideshow__slide) img{border-radius:0}}
+.heroArt{overflow:visible}.heroArt :global(.landing-hero-slideshow){position:absolute;inset:0;overflow:hidden;border-radius:28px}.heroArt :global(.landing-hero-slideshow__slide){position:absolute;inset:0;display:block;opacity:0;transition:opacity 800ms ease-in-out;will-change:opacity}.heroArt :global(.landing-hero-slideshow__slide.is-active){opacity:1}.heroArt :global(.landing-hero-slideshow__slide) img{display:block;width:100%;height:100%;object-fit:cover;border-radius:28px}.heroShade{z-index:1;pointer-events:none}.delivery,.discount{z-index:2}@media(max-width:1080px){.heroArt :global(.landing-hero-slideshow){border-radius:0}.heroArt :global(.landing-hero-slideshow__slide) img{border-radius:0}}
 
 .compactLandingGrid .categories{grid-template-columns:repeat(4,minmax(0,1fr))}
 

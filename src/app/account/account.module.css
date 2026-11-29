@@ -2758,6 +2758,49 @@
   gap: 1rem;
 }
 
+.accountHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.accountHeader > div {
+  min-width: 0;
+}
+
+.sectionTopbarActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.backToShopping {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.7rem;
+  border: 1px solid #141622;
+  border-radius: 0.8rem;
+  background: #141622;
+  color: #ffffff;
+  padding: 0 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 950;
+  text-decoration: none;
+}
+
+.backToShopping:hover,
+.backToShopping:focus-visible {
+  border-color: #f34920;
+  background: #f34920;
+  color: #ffffff;
+  outline: none;
+}
+
 .sectionBackLink {
   width: fit-content;
   min-height: 2.7rem;
@@ -2816,6 +2859,16 @@
   .accountHubSurface,
   .sectionShell {
     gap: 1rem;
+  }
+
+  .accountHeader,
+  .sectionTopbarActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .backToShopping {
+    width: 100%;
   }
 
   .accountProfilePanel,

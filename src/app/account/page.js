@@ -2539,17 +2539,29 @@ export function AccountPageContent() {
       <div className={styles.accountShell}>
         <section className={activeTab === "overview" ? styles.accountHubSurface : styles.sectionShell} aria-live="polite">
           {activeTab === "overview" ? (
-            <header className={styles.header}>
-              <span className={styles.headerEyebrow}>Account</span>
-              <h1 className={styles.headerTitle}>My Account</h1>
-              <p className={styles.headerSubtitle}>{ACCOUNT_SUBTITLES.overview}</p>
+            <header className={`${styles.header} ${styles.accountHeader}`}>
+              <div>
+                <span className={styles.headerEyebrow}>Account</span>
+                <h1 className={styles.headerTitle}>My Account</h1>
+                <p className={styles.headerSubtitle}>{ACCOUNT_SUBTITLES.overview}</p>
+              </div>
+              <Link href="/home" className={styles.backToShopping}>
+                <IconShoppingBag size={18} aria-hidden="true" />
+                <span>Back to shopping</span>
+              </Link>
             </header>
           ) : (
             <header className={styles.sectionTopbar}>
-              <Link href="/account" className={styles.sectionBackLink}>
-                <i className="fa-solid fa-arrow-left" aria-hidden="true" />
-                <span>Back</span>
-              </Link>
+              <div className={styles.sectionTopbarActions}>
+                <Link href="/account" className={styles.sectionBackLink}>
+                  <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+                  <span>Back</span>
+                </Link>
+                <Link href="/home" className={styles.backToShopping}>
+                  <IconShoppingBag size={18} aria-hidden="true" />
+                  <span>Back to shopping</span>
+                </Link>
+              </div>
               <div>
                 <span className={styles.headerEyebrow}>Account</span>
                 <h1 className={styles.sectionPageTitle}>

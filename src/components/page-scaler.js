@@ -14,7 +14,9 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 export default function PageScaler({ children }) {
   const pathname = usePathname();
   const innerRef = useRef(null);
-  const disableScaling = pathname?.startsWith("/checkout/payment/");
+  // Cart and checkout have purpose-built mobile layouts. Scaling them down makes
+  // their item controls and order totals unnecessarily small on real phones.
+  const disableScaling = pathname === "/cart" || pathname?.startsWith("/checkout");
   const [scaleState, setScaleState] = useState({
     scale: 1,
     scaledDocHeight: null,

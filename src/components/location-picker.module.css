@@ -54,6 +54,325 @@
   box-shadow: 0 28px 90px rgba(7, 20, 38, 0.3);
 }
 
+.firstPrompt {
+  width: min(440px, 100%);
+  border-radius: 24px;
+  background: #fff;
+  color: #0b172a;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 28px 90px rgba(7, 20, 38, 0.3);
+}
+
+.firstPromptIcon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: #e9fbf0;
+  color: #087934;
+}
+
+.firstPrompt h2 {
+  margin: 8px 0 0;
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.firstPrompt > p {
+  margin: 10px 0 20px;
+  color: #475467;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.firstPromptActions {
+  display: grid;
+  gap: 10px;
+}
+
+.firstPromptActions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  border: 1px solid #cdd8e3;
+  border-radius: 14px;
+  background: #fff;
+  color: #0b172a;
+  padding: 12px 14px;
+  font: 800 14px/1.25 inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.firstPromptActions button > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #effbf4;
+  color: #087934;
+}
+
+.firstPromptActions button > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.firstPromptActions button small {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.firstPromptActions button:hover,
+.firstPromptActions button:focus-visible {
+  border-color: #00a842;
+  background: #f1fbf5;
+  outline: none;
+}
+
+.notNow {
+  margin-top: 16px;
+  border: 0;
+  background: transparent;
+  color: #475467;
+  padding: 10px 14px;
+  font: 800 14px/1.2 inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.choicePanel,
+.gpsPanel {
+  padding: 24px;
+}
+
+.choiceIntro {
+  margin: 0 0 18px;
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.choiceActions {
+  display: grid;
+  gap: 11px;
+}
+
+.choiceAction {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  border: 1px solid #dbe4ec;
+  border-radius: 16px;
+  background: #fff;
+  padding: 13px 15px;
+  color: #0b172a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.choiceAction:hover,
+.choiceAction:focus-visible {
+  border-color: #00a842;
+  box-shadow: 0 8px 20px rgba(10, 92, 45, 0.1);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.choiceAction > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+}
+
+.choiceActionGps > span {
+  background: #e9fbf0;
+  color: #087934;
+}
+
+.choiceActionSearch > span {
+  background: #fff4eb;
+  color: #d94c12;
+}
+
+.choiceActionMap > span {
+  background: #eef4ff;
+  color: #176bc2;
+}
+
+.choiceAction > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choiceAction strong {
+  font-size: 15px;
+}
+
+.choiceAction small {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.savedLocation {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 16px;
+  border: 1px solid #bdebd0;
+  border-radius: 13px;
+  background: #effbf4;
+  padding: 11px 12px;
+  color: #087934;
+}
+
+.savedLocation span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.savedLocation b {
+  font-size: 12px;
+}
+
+.savedLocation small {
+  overflow: hidden;
+  color: #27643f;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gpsPanel {
+  min-height: 300px;
+  text-align: center;
+}
+
+.gpsPanelIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 4px auto 14px;
+  border-radius: 18px;
+  background: #e9fbf0;
+  color: #087934;
+}
+
+.gpsPanel h3 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.gpsPanel > p {
+  max-width: 390px;
+  margin: 9px auto 0;
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gpsConfirmation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 500px;
+  margin: 22px auto 0;
+  border: 1px solid #bdebd0;
+  border-radius: 16px;
+  background: #f2fcf5;
+  padding: 16px;
+  color: #145b31;
+  text-align: left;
+}
+
+.gpsConfirmation span {
+  color: #087934;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.gpsConfirmation strong {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.gpsConfirmation small {
+  color: #3e7450;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gpsRecovery {
+  max-width: 500px;
+  margin: 20px auto 0;
+  border-radius: 16px;
+  background: #fff7ed;
+  padding: 16px;
+}
+
+.gpsRecovery p {
+  margin: 0 0 12px;
+  color: #9b3d0b;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.gpsRecovery button,
+.gpsChange {
+  border: 0;
+  background: transparent;
+  color: #087934;
+  padding: 8px 10px;
+  font: 800 13px/1.2 inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.gpsContinue {
+  width: min(300px, 100%);
+  margin-top: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #ff4b0b;
+  color: #fff;
+  min-height: 48px;
+  padding: 12px 18px;
+  font: 900 14px/1.2 inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(255, 75, 11, 0.2);
+}
+
+.gpsChange {
+  display: block;
+  margin: 5px auto 0;
+}
+
 .pageDialog {
   width: 100%;
   max-width: none;
@@ -146,6 +465,20 @@
   background: #fbfcfc;
 }
 
+.steps {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 18px;
+  border: 1px solid #d9e8df;
+  border-radius: 13px;
+  background: #f4fbf6;
+  color: #145b31;
+  padding: 11px 13px 11px 30px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
 .gps {
   display: flex;
   align-items: center;
@@ -155,6 +488,7 @@
   border-radius: 15px;
   background: #effbf4;
   color: #087934;
+  min-height: 64px;
   padding: 13px;
   text-align: left;
   cursor: pointer;
@@ -179,12 +513,12 @@
 }
 
 .gps strong {
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .gps small {
   color: #548164;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .gps:disabled,
@@ -218,7 +552,7 @@
   display: block;
   margin-bottom: 7px;
   color: #475467;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -244,9 +578,9 @@
   border: 0;
   outline: 0;
   background: transparent;
-  padding: 8px 0;
+  padding: 10px 0;
   color: #14213a;
-  font: 500 12px inherit;
+  font: 600 16px inherit;
 }
 
 .search button {
@@ -254,8 +588,9 @@
   border-radius: 9px;
   background: #0b172a;
   color: #fff;
-  padding: 9px 12px;
-  font-size: 11px;
+  min-height: 42px;
+  padding: 9px 13px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -277,8 +612,9 @@
   border-radius: 999px;
   background: #fff;
   color: #475467;
-  padding: 6px 9px;
-  font-size: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -314,7 +650,7 @@
 }
 
 .selection small {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -323,7 +659,7 @@
 .selection strong {
   overflow: hidden;
   color: #667085;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -371,12 +707,12 @@
 }
 
 .mapTop b {
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .mapTop small {
   color: #7a8697;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .mapTop em {
@@ -392,7 +728,7 @@
 }
 
 .map {
-  height: 285px;
+  height: 300px;
   overflow: hidden;
   border: 1px solid #e2e7ec;
   border-radius: 16px;
@@ -405,7 +741,7 @@
   gap: 5px;
   margin: 9px 0 0;
   color: #667085;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .hint svg {
@@ -418,7 +754,7 @@
   background: #fff3ec;
   color: #9b3d0b;
   padding: 11px 14px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .success {
@@ -449,12 +785,12 @@
 }
 
 .footer b {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .footer span {
   color: #7a8697;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .confirm {
@@ -463,8 +799,9 @@
   border-radius: 12px;
   background: #ff4b0b;
   color: #fff;
+  min-height: 50px;
   padding: 13px 20px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 8px 18px rgba(255, 75, 11, 0.2);
@@ -500,6 +837,15 @@
   .dialog {
     max-height: calc(100dvh - 20px);
     border-radius: 20px;
+  }
+
+  .firstPrompt {
+    border-radius: 20px;
+    padding: 22px 18px;
+  }
+
+  .firstPrompt h2 {
+    font-size: 19px;
   }
 
   .pageDialog {
@@ -544,6 +890,11 @@
     padding: 0 0 16px;
   }
 
+  .steps {
+    margin: 0 16px 14px;
+    font-size: 12px;
+  }
+
   .dialog:not(.pageDialog) .controls {
     padding: 16px;
   }
@@ -561,7 +912,7 @@
   }
 
   .map {
-    height: 230px;
+    height: 250px;
   }
 
   .selection {

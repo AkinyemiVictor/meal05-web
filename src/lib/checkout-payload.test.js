@@ -42,6 +42,7 @@ test("builds the final order request with a normalized address and canonical car
   const payload = buildCheckoutOrderRequest({
     form: {
       fullName: "Ada Customer",
+      email: "Ada@Example.com ",
       phone: "08012345678",
       address: { address: " 12 Akala Express " },
       houseNumber: "12",
@@ -61,6 +62,7 @@ test("builds the final order request with a normalized address and canonical car
 
   assert.equal(payload.deliveryAddress, "12 Akala Express");
   assert.equal(payload.deliveryStreet, "12 Akala Express");
+  assert.equal(payload.deliveryContactEmail, "ada@example.com");
   assert.equal(payload.paymentMethod, "wallet");
   assert.equal(payload.items[0].variant_id, "variant-omini");
   assert.equal(Object.values(payload.items[0]).includes(null), false);
@@ -69,7 +71,19 @@ test("builds the final order request with a normalized address and canonical car
 test("turns API validation, wallet, stock, auth, and gateway failures into useful messages", () => {
   assert.equal(
     getCheckoutApiErrorMessage({ error: "Validation failed", issues: [{ path: ["deliveryAddress"], message: "Expected string" }] }),
-    "Please select a valid delivery address."
+    "Please complete your delivery address."
+  );
+  assert.equal(
+    getCheckoutApiErrorMessage({ error: "Validation failed", issues: [{ path: ["deliveryLatitude"], message: "Required" }] }),
+    "Please confirm your delivery location on the map."
+  );
+  assert.equal(
+    getCheckoutApiErrorMessage({ error: "Validation failed", issues: [{ path: ["deliveryPartnerId"], message: "Required" }] }),
+    "Please select a delivery partner."
+  );
+  assert.equal(
+    getCheckoutApiErrorMessage({ error: "", code: "delivery_area_unavailable" }),
+    "This delivery pin is outside our service area. Choose pickup or confirm a different location."
   );
   assert.equal(
     getCheckoutApiErrorMessage({ error: "Validation failed", issues: [{ path: ["items", 0, "variant_id"], message: "Invalid input" }] }),

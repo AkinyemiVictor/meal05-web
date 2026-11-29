@@ -46,7 +46,7 @@ const allowedMethodsHeader = { Allow: "GET, POST" };
 const reconciliationResponse = (body, status, rl) =>
   applyRateLimitHeaders(withNoStore(NextResponse.json(body, { status })), rl);
 const ORDER_SELECT_CANDIDATES = [
-  "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, procurement_mode, tag_acknowledged_at, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
+  "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, procurement_mode, tag_acknowledged_at, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, packaging_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
@@ -131,7 +131,8 @@ export async function POST(request) {
     deliveryAddressLabel: z.string().trim().max(40).optional().default("Home"),
     deliveryContactName: z.string().trim().max(120).optional().default(""),
     deliveryContactPhone: z.string().trim().max(30).optional().default(""),
-    deliveryCity: z.string().max(120).optional().default(""),
+    deliveryContactEmail: z.union([z.literal(""), z.string().trim().email().max(254)]).optional().default(""),
+    deliveryCity: z.string().trim().max(120).optional().default(""),
     deliverySlot: z.enum(["delivery-24-hours", "delivery-48-hours"]).default("delivery-24-hours"),
     deliveryLatitude: z.number().finite().min(-90).max(90).optional(),
     deliveryLongitude: z.number().finite().min(-180).max(180).optional(),
@@ -835,6 +836,8 @@ export async function POST(request) {
     pickupLocation = data;
   } else {
   if (!parsed.data.deliveryHouseNumber || !parsed.data.deliveryStreet || !parsed.data.deliveryContactPhone) return applyRateLimitHeaders(NextResponse.json({ error: "House number, street address and contact phone are required for delivery." }, { status: 400 }), rl);
+  if (!parsed.data.deliveryContactEmail) return applyRateLimitHeaders(NextResponse.json({ error: "A delivery contact email is required." }, { status: 400 }), rl);
+  if (!parsed.data.deliveryCity) return applyRateLimitHeaders(NextResponse.json({ error: "Select your delivery city or LGA." }, { status: 400 }), rl);
   if (parsed.data.deliveryLatitude == null || parsed.data.deliveryLongitude == null) return applyRateLimitHeaders(NextResponse.json({ error: "Confirm a delivery location." }, { status: 400 }), rl);
   const { data: resolvedZones, error: zoneError } = await admin.rpc("resolve_delivery_zone", {
     p_lat: parsed.data.deliveryLatitude,
@@ -1120,6 +1123,8 @@ export async function POST(request) {
     const includeHandlingFee = select.includes("handling_fee");
     const orderRow = {
       ...orderRowBase,
+      ...(select.includes("delivery_contact_email") ? { delivery_contact_email: parsed.data.deliveryContactEmail || null } : {}),
+      ...(select.includes("delivery_city") ? { delivery_city: isPickup ? null : parsed.data.deliveryCity } : {}),
       ...(includePackagingFee ? { packaging_fee: finalSummary.packagingFee } : {}),
       ...(includeHandlingFee ? { handling_fee: finalSummary.handlingFee } : {}),
     };
@@ -1202,7 +1207,7 @@ export async function POST(request) {
         line2: parsed.data.deliveryLandmark || null,
         house_number: parsed.data.deliveryHouseNumber,
         landmark: parsed.data.deliveryLandmark || null,
-        city: "Ibadan",
+        city: parsed.data.deliveryCity,
         state: "Oyo",
         country: "Nigeria",
         latitude: parsed.data.deliveryLatitude,

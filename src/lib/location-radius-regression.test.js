@@ -8,12 +8,22 @@ const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 test("location picker explains distance-band pricing and offers pickup beyond the extended area", () => {
   const picker = read("src/components/location-picker.js");
+  const preferences = read("src/lib/location-preferences.js");
+  const home = read("src/app/home/page.js");
 
   assert.match(picker, /Secure location/);
   assert.match(picker, /Location secured/);
   assert.match(picker, /Exact delivery pin/);
   assert.match(picker, /delivery fee will be shown at checkout/i);
   assert.match(picker, /outside our current extended-delivery area[\s\S]*pickup at checkout/i);
+  assert.match(picker, /WHERE SHOULD WE DELIVER YOUR ORDER\?/);
+  assert.match(picker, /Use my current location/);
+  assert.match(picker, /Search for an address/);
+  assert.match(picker, /Choose on the map/);
+  assert.match(picker, /Continue browsing/);
+  assert.match(home, /<LocationPicker firstShoppingPrompt hideTrigger \/>/);
+  assert.match(preferences, /hasValidLocationPreference/);
+  assert.match(preferences, /LOCATION_PROMPT_DISMISSED_KEY/);
 });
 
 test("delivery zone resolver uses three priced radius bands and no unrestricted fallback", () => {
