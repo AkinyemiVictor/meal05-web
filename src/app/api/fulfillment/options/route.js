@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server-client";
 import { getDefaultMarket } from "@/lib/market-server";
 import { checkRateLimit, applyRateLimitHeaders } from "@/lib/api/rate-limit";
 import { getOriginTrustContext } from "@/lib/api/request-origin";
+import { calculateDistanceBandDeliveryFee } from "@/lib/delivery-pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,13 +38,16 @@ export async function POST(request) {
     if (error) throw error;
     const distanceMetres = Math.max(0, Math.round(Number(zone.distance_m || 0)));
     const distanceKm = Math.round((distanceMetres / 1000) * 10) / 10;
+    const deliveryFee = calculateDistanceBandDeliveryFee(distanceMetres);
+    if (deliveryFee == null) throw new Error("Unable to calculate a delivery fee for this location.");
     const quotes = (data || []).map(row => ({
       id: row.partner_id,
       serviceId: row.id,
       name: row.delivery_partners.name,
       slug: row.delivery_partners.slug,
       logoUrl: row.delivery_partners.logo_url || "",
-      fee: Number(row.base_fee),
+      fee: deliveryFee,
+      partnerCost: Number(row.base_fee || 0),
       currencyCode: row.currency_code,
       eta: row.eta_note || "Timing confirmed after booking",
       recommended: row.is_recommended,
@@ -57,7 +61,7 @@ export async function POST(request) {
       zone: {
         id: zone.zone_id,
         name: zone.zone_name,
-        deliveryFee: Number(zone.delivery_fee || 0),
+        deliveryFee,
         distanceMetres,
         distanceKm,
         eta: zone.eta_note || "",

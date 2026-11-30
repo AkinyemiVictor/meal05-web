@@ -121,6 +121,7 @@ export default async function AdminDeliveryPage() {
             serviceZones={settings.serviceZones}
             serviceZoneFees={settings.serviceZoneFees}
             sameDayNotice={settings.sameDayNotice}
+            accessibilitySurcharge={settings.accessibilitySurcharge}
           />
         </div>
       </section>

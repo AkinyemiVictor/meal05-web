@@ -1,5 +1,7 @@
+import { DEFAULT_ACCESSIBILITY_SURCHARGE } from "./delivery-pricing.js";
+
 export const DELIVERY_SETTINGS_KEY = "default";
-export const DEFAULT_DELIVERY_FEE = 1500;
+export const DEFAULT_DELIVERY_FEE = 600;
 export const MAX_FIRST_ORDER_DELIVERY_CREDIT = 1500;
 export const DEFAULT_FREE_DELIVERY_THRESHOLD = 40000;
 export const DEFAULT_SAME_DAY_ENABLED = false;
@@ -167,6 +169,7 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   serviceZones: [...DEFAULT_SERVICE_ZONES],
   serviceZoneFees: DEFAULT_SERVICE_ZONE_FEES.map((zone) => ({ ...zone })),
   sameDayNotice: DEFAULT_SAME_DAY_NOTICE,
+  accessibilitySurcharge: DEFAULT_ACCESSIBILITY_SURCHARGE,
   updatedAt: null,
 };
 
@@ -195,6 +198,10 @@ export const normalizeDeliverySettingsRecord = (row) => {
     serviceZones: legacyLagosOnly ? [...DEFAULT_SERVICE_ZONES] : serviceZones,
     serviceZoneFees: legacyLagosOnly ? DEFAULT_SERVICE_ZONE_FEES.map((zone) => ({ ...zone })) : serviceZoneFees,
     sameDayNotice: toStringOrEmpty(raw.same_day_notice ?? raw.sameDayNotice).trim() || "",
+    accessibilitySurcharge: roundMoney(
+      raw.accessibility_surcharge ?? raw.accessibilitySurcharge,
+      DEFAULT_ACCESSIBILITY_SURCHARGE
+    ),
     updatedAt: normalizeIso(raw.updated_at ?? raw.updatedAt),
   };
 

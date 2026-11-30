@@ -45,6 +45,7 @@ import { calculateOrderCapacity, formatCapacitySummary } from "@/lib/order-capac
 import { requestPromoCodeValidation } from "@/lib/promo-code-client";
 import { getDeliverySummaryConfig } from "@/lib/delivery-settings";
 import useDeliverySettings from "@/lib/use-delivery-settings";
+import { LOCATION_EVENT, readStoredLocationPreference } from "@/lib/location-preferences";
 import { CartAvailabilitySummary, CartLineAvailabilityBadge } from "@/components/cart-availability-ux";
 import TagBuyProgress from "@/components/tag-buy-progress";
 import {
@@ -214,6 +215,7 @@ function CartPageContent() {
   const searchParams = useSearchParams();
   const { ordered: catalogueList } = useCatalogProducts("/api/catalog/home?limit=72");
   const { settings: deliverySettings } = useDeliverySettings();
+  const [cartDeliveryQuote, setCartDeliveryQuote] = useState(null);
   // Prevent hydration mismatches by deferring client-only computations
   // (like reading localStorage-driven engagement) until after mount.
   const [isClient, setIsClient] = useState(false);
@@ -636,7 +638,36 @@ function CartPageContent() {
   const hasRequestItems = useMemo(() => cartItems.some(isRequestOnlyItem), [cartItems]);
   const requestLineCount = useMemo(() => cartItems.filter(isRequestOnlyItem).length, [cartItems]);
   const standardLineCount = Math.max(0, cartItems.length - requestLineCount);
-  const deliverySummaryConfig = useMemo(() => getDeliverySummaryConfig(deliverySettings), [deliverySettings]);
+  useEffect(() => {
+    let cancelled = false;
+    const loadDeliveryQuote = async () => {
+      const location = readStoredLocationPreference();
+      if (!location?.serviceable || location?.requiresAddressConfirmation || !location?.coords) {
+        if (!cancelled) setCartDeliveryQuote(null);
+        return;
+      }
+      try {
+        const response = await fetch("/api/fulfillment/options", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(location.coords),
+        });
+        const payload = await response.json().catch(() => ({}));
+        const fee = Number(payload?.zone?.deliveryFee);
+        if (!cancelled) setCartDeliveryQuote(response.ok && payload?.serviceable && Number.isFinite(fee) ? fee : null);
+      } catch {
+        if (!cancelled) setCartDeliveryQuote(null);
+      }
+    };
+    void loadDeliveryQuote();
+    window.addEventListener(LOCATION_EVENT, loadDeliveryQuote);
+    return () => { cancelled = true; window.removeEventListener(LOCATION_EVENT, loadDeliveryQuote); };
+  }, []);
+
+  const deliverySummaryConfig = useMemo(
+    () => ({ ...getDeliverySummaryConfig(deliverySettings), deliveryFee: cartDeliveryQuote || 0 }),
+    [deliverySettings, cartDeliveryQuote]
+  );
   const pricingItems = useMemo(
     () =>
       cartItems.map((item) => {
@@ -652,7 +683,7 @@ function CartPageContent() {
   );
   const baseSummary = useMemo(
     () =>
-      computeOrderSummary(pricingItems, { ...deliverySummaryConfig, deliveryFee: 0 }),
+      computeOrderSummary(pricingItems, deliverySummaryConfig),
     [pricingItems, deliverySummaryConfig]
   );
 
@@ -719,7 +750,7 @@ function CartPageContent() {
           code,
           subtotal: baseSummary.subtotal,
           itemsCount: baseSummary.itemsCount,
-          deliveryFee: 0,
+          deliveryFee: baseSummary.deliveryFee,
           signal: controller.signal,
         });
 
@@ -749,7 +780,7 @@ function CartPageContent() {
 
     run();
     return () => controller.abort();
-  }, [activePromo?.code, activePromo?.promo?.code, baseSummary.itemsCount, baseSummary.subtotal, cartItems.length, hydrated, setPromoFeedback]);
+  }, [activePromo?.code, activePromo?.promo?.code, baseSummary.deliveryFee, baseSummary.itemsCount, baseSummary.subtotal, cartItems.length, hydrated, setPromoFeedback]);
 
   const handleQtyChange = useCallback((id, delta) => {
     const target = cartItems.find((item) => item.id === id);
@@ -880,7 +911,7 @@ function CartPageContent() {
         code,
         subtotal: baseSummary.subtotal,
         itemsCount: baseSummary.itemsCount,
-        deliveryFee: 0,
+        deliveryFee: baseSummary.deliveryFee,
       });
 
       if (!result.ok) {
@@ -906,7 +937,7 @@ function CartPageContent() {
     } finally {
       setPromoBusy(false);
     }
-  }, [baseSummary.itemsCount, baseSummary.subtotal, promoInput, setPromoFeedback]);
+  }, [baseSummary.deliveryFee, baseSummary.itemsCount, baseSummary.subtotal, promoInput, setPromoFeedback]);
 
   const handleCheckout = useCallback(() => {
     if (!cartItems.length || hasCheckoutBlocker || bulkRequired) {
@@ -1171,6 +1202,10 @@ function CartPageContent() {
               <div className={styles.summaryRow}>
                 <span>Packaging fee</span>
                 <span>{summary.packaging === 0 ? "Free" : formatCurrency(summary.packaging)}</span>
+              </div>
+              <div className={styles.summaryRow}>
+                <span>Delivery</span>
+                <span>{cartDeliveryQuote == null ? "Confirm pin at checkout" : formatCurrency(summary.delivery)}</span>
               </div>
               {summary.discount > 0 ? (
                 <div className={`${styles.summaryRow} ${styles.summaryRowSavings}`.trim()}>

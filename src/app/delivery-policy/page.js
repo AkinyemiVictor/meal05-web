@@ -73,14 +73,19 @@ export default function DeliveryPolicyPage() {
           <section id="fees">
             <h2>3. Delivery charges</h2>
             <p>
-              Delivery fees are calculated at checkout based on the serviceable zone and the fulfilment settings
-              applicable to your secured address. The launch rates are ₦1,500 for the Core zone, ₦2,500 for Extended,
-              and ₦3,500 for Extended Plus. Where packaging fees apply, they are shown separately.
+              Delivery fees are calculated at checkout from the straight-line distance between the Meal05 fulfilment
+              centre and your secured delivery pin: ₦600 for every started 5 km band. For example, 5 km costs ₦600,
+              while 5.1 km costs ₦1,200. Where packaging fees apply, they are shown separately.
             </p>
             <p>
               The final amount displayed at checkout — including subtotal, packaging fee, delivery fee and any valid
               discount — is the amount charged for the order. Meal05 does not add hidden delivery charges after payment
               for a successfully confirmed order.
+            </p>
+            <p>
+              Please provide a precise pin, house number, street, area and landmark. A destination with difficult
+              vehicle access, a substantial walk-in, or an unclear entrance may need extra access support. When this is
+              requested, the accessibility surcharge is shown as a separate line before payment.
             </p>
           </section>
 

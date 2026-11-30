@@ -46,6 +46,7 @@ export const buildOrderRequestFingerprint = (payload) => {
     deliveryLongitude: payload?.deliveryLongitude ?? null,
     deliveryPartnerId: payload?.deliveryPartnerId || null,
     deliveryStreet: payload?.deliveryStreet || "",
+    accessibilitySurchargeRequested: payload?.accessibilitySurchargeRequested === true,
     fulfillmentType: payload?.fulfillmentType || "delivery",
     items: Array.isArray(payload?.items) ? payload.items.map(normalizeOrderItemForFingerprint) : [],
     note: payload?.note || "",

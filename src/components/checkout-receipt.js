@@ -56,7 +56,7 @@ export default function CheckoutReceipt({ status = "success", reason }) {
     };
   }, [status]);
 
-  const summary = receipt?.summary ?? { subtotal: 0, total: 0, packagingFee: 0, deliveryFee: 0 };
+  const summary = receipt?.summary ?? { subtotal: 0, total: 0, packagingFee: 0, deliveryFee: 0, accessibilitySurcharge: 0 };
   const deliverySlot = getDeliverySlotLabel(receipt?.deliverySlot);
   const paymentLabel = getPaymentMethodLabel(receipt?.paymentMethod);
   const payment = receipt?.payment || null;
@@ -184,6 +184,12 @@ export default function CheckoutReceipt({ status = "success", reason }) {
               <span>{copy.checkout.labels.subtotal}</span>
               <span>{formatProductPrice(summary.subtotal)}</span>
             </li>
+            {Number(summary.accessibilitySurcharge || 0) > 0 ? (
+              <li>
+                <span>Accessibility surcharge</span>
+                <span>{formatProductPrice(summary.accessibilitySurcharge)}</span>
+              </li>
+            ) : null}
             <li>
               <span>{copy.checkout.labels.packaging}</span>
               <span>

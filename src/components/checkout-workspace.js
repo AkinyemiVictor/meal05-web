@@ -22,6 +22,7 @@ export default function CheckoutWorkspace({
 }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [validationIssues, setValidationIssues] = useState([]);
+  const [accessibilitySurchargeRequested, setAccessibilitySurchargeRequested] = useState(false);
 
   return (
     <div className="checkout-grid">
@@ -40,14 +41,17 @@ export default function CheckoutWorkspace({
         firstOrderDeliveryPromo={firstOrderDeliveryPromo}
         onProcessingChange={setIsProcessing}
         onValidationIssuesChange={setValidationIssues}
+        onAccessibilitySurchargeChange={setAccessibilitySurchargeRequested}
       />
       <CheckoutSummary
         deliverySettings={deliverySettings}
         deliveryCity={deliveryCity}
         selectedDispatchOptionId={dispatchOptionId}
         dispatchOptions={dispatchOptions}
+        deliveryLocation={deliveryLocation}
         fulfillmentType={fulfillmentType}
         firstOrderDeliveryPromo={firstOrderDeliveryPromo}
+        accessibilitySurchargeRequested={accessibilitySurchargeRequested}
         isProcessing={isProcessing}
         submitFormId="checkout-order-form"
         validationIssues={validationIssues}

@@ -22,9 +22,9 @@ test("orders below the former minimum do not receive a handling fee", () => {
 
   assert.equal(summary.subtotal, 4000);
   assert.equal(summary.packagingFee, 200);
-  assert.equal(summary.deliveryFee, 1500);
+  assert.equal(summary.deliveryFee, 600);
   assert.equal(summary.handlingFee, 0);
-  assert.equal(summary.total, 5700);
+  assert.equal(summary.total, 4800);
 });
 
 test("legacy handling values cannot be reintroduced when applying a promotion", () => {
@@ -34,11 +34,11 @@ test("legacy handling values cannot be reintroduced when applying a promotion", 
       subtotal: 4000,
       packagingFee: 200,
       handlingFee: 1000,
-      deliveryFee: 1500,
+      deliveryFee: 600,
     },
     null
   );
 
   assert.equal(summary.handlingFee, 0);
-  assert.equal(summary.total, 5700);
+  assert.equal(summary.total, 4800);
 });

@@ -81,6 +81,7 @@ export default function AdminDeliverySettingsControl({
   serviceZones = DEFAULT_SERVICE_ZONE_FEES.map((zone) => zone.name),
   serviceZoneFees = DEFAULT_SERVICE_ZONE_FEES,
   sameDayNotice = "",
+  accessibilitySurcharge = 100,
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -94,6 +95,7 @@ export default function AdminDeliverySettingsControl({
     sameDayEnabled: sameDayEnabled !== false,
     sameDayCutoffTime: String(sameDayCutoffTime || "16:00"),
     sameDayNotice: String(sameDayNotice || ""),
+    accessibilitySurcharge: String(accessibilitySurcharge),
   });
   const [zoneRows, setZoneRows] = useState(() => buildZoneRows(serviceZoneFees || serviceZones, deliveryFee));
 
@@ -104,12 +106,13 @@ export default function AdminDeliverySettingsControl({
       sameDayEnabled: sameDayEnabled !== false,
       sameDayCutoffTime: String(sameDayCutoffTime || "16:00"),
       sameDayNotice: String(sameDayNotice || ""),
+      accessibilitySurcharge: String(accessibilitySurcharge),
     });
     setZoneRows(buildZoneRows(serviceZoneFees || serviceZones, deliveryFee));
     setExpandedZones({});
     setError("");
     setOk("");
-  }, [deliveryFee, freeDeliveryThreshold, sameDayEnabled, sameDayCutoffTime, serviceZones, serviceZoneFees, sameDayNotice]);
+  }, [deliveryFee, freeDeliveryThreshold, sameDayEnabled, sameDayCutoffTime, serviceZones, serviceZoneFees, sameDayNotice, accessibilitySurcharge]);
 
   const disabled = saving || isPending;
 
@@ -137,12 +140,17 @@ export default function AdminDeliverySettingsControl({
 
     const deliveryFeeNumber = Number(form.deliveryFee);
     const freeDeliveryThresholdNumber = Number(form.freeDeliveryThreshold);
+    const accessibilitySurchargeNumber = Number(form.accessibilitySurcharge);
     if (!Number.isFinite(deliveryFeeNumber) || deliveryFeeNumber < 0) {
       setError("Enter a valid delivery fee.");
       return;
     }
     if (!Number.isFinite(freeDeliveryThresholdNumber) || freeDeliveryThresholdNumber < 0) {
       setError("Enter a valid free-delivery threshold.");
+      return;
+    }
+    if (!Number.isFinite(accessibilitySurchargeNumber) || accessibilitySurchargeNumber < 0) {
+      setError("Enter a valid accessibility surcharge.");
       return;
     }
 
@@ -185,6 +193,7 @@ export default function AdminDeliverySettingsControl({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           delivery_fee: Math.round(deliveryFeeNumber),
+          accessibility_surcharge: Math.round(accessibilitySurchargeNumber),
           free_delivery_threshold: Math.round(freeDeliveryThresholdNumber),
           same_day_enabled: form.sameDayEnabled,
           same_day_cutoff_time: String(form.sameDayCutoffTime || "").trim(),
@@ -222,6 +231,18 @@ export default function AdminDeliverySettingsControl({
             step="1"
             value={form.deliveryFee}
             onChange={(event) => updateField("deliveryFee", event.target.value)}
+            disabled={disabled}
+            style={fieldStyle}
+          />
+        </label>
+        <label style={{ display: "grid", gap: 4 }}>
+          <span style={labelStyle}>Accessibility surcharge</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={form.accessibilitySurcharge}
+            onChange={(event) => updateField("accessibilitySurcharge", event.target.value)}
             disabled={disabled}
             style={fieldStyle}
           />

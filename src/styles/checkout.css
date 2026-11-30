@@ -1616,6 +1616,30 @@
   display: grid;
 }
 
+.checkout-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin-top: 0.85rem;
+  padding: 0.8rem;
+  border: 1px solid rgba(0, 172, 17, 0.22);
+  border-radius: 12px;
+  background: rgba(0, 172, 17, 0.05);
+  color: var(--mk-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.checkout-checkbox input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.1rem 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--mk-green, #00ac11);
+}
+
 .checkout-pickup-options {
   display: grid;
   gap: 1rem;

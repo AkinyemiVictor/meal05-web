@@ -49,7 +49,8 @@ test("builds the final order request with a normalized address and canonical car
       landmark: "Near the gate",
       addressLabel: "Home",
       city: "Ibadan",
-      notes: "Call on arrival",
+    notes: "Call on arrival",
+    accessibilitySurchargeRequested: true,
     },
     items: [cartRow],
     fulfillmentType: "delivery",
@@ -64,6 +65,7 @@ test("builds the final order request with a normalized address and canonical car
   assert.equal(payload.deliveryStreet, "12 Akala Express");
   assert.equal(payload.deliveryContactEmail, "ada@example.com");
   assert.equal(payload.paymentMethod, "wallet");
+  assert.equal(payload.accessibilitySurchargeRequested, true);
   assert.equal(payload.items[0].variant_id, "variant-omini");
   assert.equal(Object.values(payload.items[0]).includes(null), false);
 });

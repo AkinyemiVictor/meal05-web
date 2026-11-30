@@ -31,6 +31,7 @@ export default function CheckoutSummary({
   deliveryLocation = null,
   fulfillmentType = "delivery",
   firstOrderDeliveryPromo = false,
+  accessibilitySurchargeRequested = false,
   isProcessing = false,
   submitFormId,
   validationIssues = [],
@@ -57,9 +58,15 @@ export default function CheckoutSummary({
       if (fulfillmentType === "pickup") return { ...config, deliveryFee: 0 };
       const dispatchOption = dispatchOptions.find(option => String(option.id) === String(selectedDispatchOptionId));
       const pricing = getFirstOrderDeliveryPricing(dispatchOption?.fee, firstOrderDeliveryPromo);
-      return { ...config, deliveryFee: pricing.customerFee };
+      return {
+        ...config,
+        deliveryFee: pricing.customerFee,
+        accessibilitySurcharge: accessibilitySurchargeRequested
+          ? Number(deliverySettings?.accessibilitySurcharge || 0)
+          : 0,
+      };
     },
-    [deliveryArea, deliverySettings, deliveryCity, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo, deliveryLocation]
+    [deliveryArea, deliverySettings, deliveryCity, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo, deliveryLocation, accessibilitySurchargeRequested]
   );
   const selectedDispatchOption = useMemo(
     () => dispatchOptions.find(option => String(option.id) === String(selectedDispatchOptionId)) || null,
@@ -192,6 +199,12 @@ export default function CheckoutSummary({
           <span>{copy.checkout.labels.subtotal}</span>
           <span>{formatProductPrice(summary.subtotal)}</span>
         </div>
+        {Number(summary.accessibilitySurcharge || 0) > 0 ? (
+          <div>
+            <span>Accessibility surcharge<small className="checkout-summary__dispatch">Extra access support</small></span>
+            <span>{formatProductPrice(summary.accessibilitySurcharge)}</span>
+          </div>
+        ) : null}
         <div>
           <span>{copy.checkout.labels.packaging}</span>
           <span>{Number(summary.packagingFee || 0) === 0 ? copy.checkout.freeDeliveryLabel : formatProductPrice(summary.packagingFee)}</span>
@@ -260,8 +273,7 @@ export default function CheckoutSummary({
         </summary>
         <div className="checkout-summary__policy-body">
           <p>
-            Meal05 uses your secured delivery pin to place the address in a distance band. The core zone covers the
-            first 5 km, while extended delivery is available up to 20 km with the exact fee shown before payment.
+            Meal05 uses your secured delivery pin to calculate straight-line distance from the fulfilment centre. Delivery is ₦600 for each started 5 km band, with the exact fee shown before payment.
           </p>
           <p>
             Choose either <strong>24-hour</strong> or <strong>48-hour</strong> delivery at checkout. Both options use a
@@ -270,6 +282,9 @@ export default function CheckoutSummary({
           <p>
             Delivery and packaging fees are shown separately at checkout. If an item becomes unavailable during
             sourcing, we may offer a replacement or refund the affected item.
+          </p>
+          <p>
+            Accurate pins and complete address details help avoid an accessibility surcharge. Difficult vehicle access or a substantial walk-in may require extra access support; any such charge is shown separately before payment.
           </p>
           <p>
             Pickup from an official Meal05 pickup station is free. Collection from informal meeting points is not

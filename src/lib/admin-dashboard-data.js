@@ -403,7 +403,7 @@ const ORDER_SELECT_CANDIDATES = [
 // Keep the queue query lean. The additional customer and location snapshots are
 // loaded only for the protected, individual-order workspace.
 const ORDER_DETAIL_SELECT_CANDIDATES = [
-  "id, user_id, total, subtotal, packaging_fee, delivery_fee, discount_total, promo_code, status, payment_status, payment_method, payment_reference, order_reference, delivery_status, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, delivery_slot, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, fulfillment_type, pickup_location_id, customer_note, delivery_instructions, procurement_mode, tag_acknowledged_at, created_at, updated_at",
+  "id, user_id, total, subtotal, packaging_fee, delivery_fee, accessibility_surcharge, discount_total, promo_code, status, payment_status, payment_method, payment_reference, order_reference, delivery_status, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, delivery_slot, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, fulfillment_type, pickup_location_id, customer_note, delivery_instructions, procurement_mode, tag_acknowledged_at, created_at, updated_at",
   "id, user_id, total, subtotal, packaging_fee, delivery_fee, discount_total, promo_code, status, payment_status, payment_method, payment_reference, order_reference, delivery_status, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_slot, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, fulfillment_type, pickup_location_id, customer_note, delivery_instructions, procurement_mode, tag_acknowledged_at, created_at, updated_at",
   ...ORDER_SELECT_CANDIDATES,
 ];
@@ -620,6 +620,7 @@ const mapOrderRecord = (row, userLookup, nowMs = Date.now()) => {
     subtotal: row?.subtotal == null ? null : toNumber(row.subtotal),
     packagingFee: row?.packaging_fee == null ? null : toNumber(row.packaging_fee),
     deliveryFee: row?.delivery_fee == null ? null : toNumber(row.delivery_fee),
+    accessibilitySurcharge: row?.accessibility_surcharge == null ? null : toNumber(row.accessibility_surcharge),
     discountTotal: row?.discount_total == null ? null : toNumber(row.discount_total),
     promoCode: String(row?.promo_code || "").trim(),
     status: String(row.status || "unknown"),

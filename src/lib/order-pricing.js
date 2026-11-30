@@ -40,6 +40,7 @@ export const computeOrderSummary = (
   {
     freeDeliveryThreshold = DEFAULT_FREE_DELIVERY_THRESHOLD,
     deliveryFee = DEFAULT_DELIVERY_FEE,
+    accessibilitySurcharge = 0,
     packagingFee = null,
   } = {}
 ) => {
@@ -65,18 +66,20 @@ export const computeOrderSummary = (
     packagingFee == null
       ? computePackagingFee(items).packagingFee
       : roundMoney(packagingFee);
+  const normalizedAccessibility = roundMoney(accessibilitySurcharge);
 
   return {
     itemsCount: Math.max(0, roundQuantity(aggregates.itemsCount)),
     subtotal,
     packagingFee: normalizedPackaging,
     handlingFee: 0,
+    accessibilitySurcharge: normalizedAccessibility,
     deliveryFee: normalizedDelivery,
     itemDiscount: 0,
     deliveryDiscount: 0,
     discountTotal: 0,
     discount: 0,
-    total: subtotal + normalizedPackaging + normalizedDelivery,
+    total: subtotal + normalizedPackaging + normalizedDelivery + normalizedAccessibility,
     promoCode: "",
     promoDescription: "",
     promo: null,
@@ -89,6 +92,7 @@ export const applyPromoToOrderSummary = (summary, promoState) => {
     subtotal: roundMoney(summary?.subtotal),
     packagingFee: roundMoney(summary?.packagingFee),
     handlingFee: 0,
+    accessibilitySurcharge: roundMoney(summary?.accessibilitySurcharge),
     deliveryFee: roundMoney(summary?.deliveryFee),
     itemDiscount: 0,
     deliveryDiscount: 0,
@@ -97,7 +101,7 @@ export const applyPromoToOrderSummary = (summary, promoState) => {
     total:
       roundMoney(summary?.subtotal) +
       roundMoney(summary?.packagingFee) +
-      roundMoney(summary?.deliveryFee),
+      roundMoney(summary?.deliveryFee) + roundMoney(summary?.accessibilitySurcharge),
     promoCode: "",
     promoDescription: "",
     promo: null,
@@ -117,7 +121,7 @@ export const applyPromoToOrderSummary = (summary, promoState) => {
     deliveryDiscount,
     discountTotal,
     discount: discountTotal,
-    total: Math.max(0, base.subtotal + base.packagingFee + base.deliveryFee - discountTotal),
+    total: Math.max(0, base.subtotal + base.packagingFee + base.deliveryFee + base.accessibilitySurcharge - discountTotal),
     promoCode: String(promoState?.promo?.code || promoState?.code || "").trim().toUpperCase(),
     promoDescription: String(promoState?.message || promoState?.promo?.description || "").trim(),
     promo: promoState?.promo || null,

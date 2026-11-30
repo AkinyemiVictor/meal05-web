@@ -37,6 +37,7 @@ import { loadPublicOrderSettings } from "@/lib/order-settings";
 import { normalizeAvailabilityMode, normalizeSelectionMode, normalizeSizePreference, SELECTION_MODE_FLEXIBLE } from "@/lib/commerce-options";
 import { getTagBatchVariant, PROCUREMENT_TAG, normalizeProcurementMode } from "@/lib/tag-buy";
 import { loadTagBatch } from "@/lib/tag-buy-server";
+import { calculateAccessibilitySurcharge, calculateDistanceBandDeliveryFee } from "@/lib/delivery-pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ const allowedMethodsHeader = { Allow: "GET, POST" };
 const reconciliationResponse = (body, status, rl) =>
   applyRateLimitHeaders(withNoStore(NextResponse.json(body, { status })), rl);
 const ORDER_SELECT_CANDIDATES = [
-  "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, procurement_mode, tag_acknowledged_at, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
+  "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, accessibility_surcharge, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, procurement_mode, tag_acknowledged_at, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, delivery_contact_email, delivery_city, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, packaging_fee, handling_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, packaging_fee, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
   "id, total, subtotal, delivery_fee, item_discount, delivery_discount, discount_total, promo_code, promo_description, status, payment_status, delivery_slot, delivery_address, delivery_house_number, delivery_street, delivery_landmark, delivery_address_label, delivery_contact_name, delivery_contact_phone, fulfillment_type, pickup_location_id, delivery_latitude, delivery_longitude, delivery_zone_id, delivery_zone_name, delivery_partner_id, partner_cost, delivery_subsidy, created_at",
@@ -144,6 +145,7 @@ export async function POST(request) {
     preview: z.boolean().optional().default(false),
     promo_code: z.string().trim().max(64).optional(),
     tagAcknowledged: z.boolean().optional().default(false),
+    accessibilitySurchargeRequested: z.boolean().optional().default(false),
     items: z
       .array(
         z.object({
@@ -829,6 +831,7 @@ export async function POST(request) {
   let deliveryArea = null;
   let dispatchOption = null;
   let partnerCost = 0;
+  let calculatedDeliveryFee = 0;
   if (isPickup) {
     if (!parsed.data.pickupLocationId) return applyRateLimitHeaders(NextResponse.json({ error: "Select a pickup location." }, { status: 400 }), rl);
     const { data, error } = await admin.from("pickup_locations").select("id,name,address,hours").eq("id", parsed.data.pickupLocationId).eq("market_id", catalog.market.id).eq("is_active", true).maybeSingle();
@@ -861,6 +864,10 @@ export async function POST(request) {
       rl
     );
   }
+  calculatedDeliveryFee = calculateDistanceBandDeliveryFee(deliveryArea.distance_m);
+  if (calculatedDeliveryFee == null) {
+    return applyRateLimitHeaders(NextResponse.json({ error: "Delivery pricing could not be calculated for this location.", code: "delivery_pricing_error" }, { status: 503 }), rl);
+  }
   if (!parsed.data.deliveryPartnerId) return applyRateLimitHeaders(NextResponse.json({ error: "Select a delivery partner." }, { status: 400 }), rl);
   const { data: service, error: serviceError } = await admin.from("delivery_partner_services")
     .select("base_fee,eta_note,partner_id,delivery_partners!inner(id,name,status,market_id)")
@@ -868,7 +875,7 @@ export async function POST(request) {
     .eq("delivery_partners.status", "active").eq("delivery_partners.market_id", catalog.market.id).maybeSingle();
   if (serviceError || !service) return applyRateLimitHeaders(NextResponse.json({ error: "That delivery partner is unavailable for this location." }, { status: 400 }), rl);
   partnerCost = Number(service.base_fee || 0);
-  dispatchOption = { id: service.partner_id, name: service.delivery_partners.name, fee: partnerCost, eta: service.eta_note || "Timing confirmed after booking" };
+  dispatchOption = { id: service.partner_id, name: service.delivery_partners.name, fee: calculatedDeliveryFee, partnerCost, eta: service.eta_note || "Timing confirmed after booking" };
   }
   const { data: priorOrders, error: priorOrdersError } = await admin
     .from("orders")
@@ -879,12 +886,17 @@ export async function POST(request) {
   if (priorOrdersError) await logAdminError(priorOrdersError, { route: "/api/orders", stage: "first_order_check", user_id: user.id });
   const firstOrderFreeDelivery = !priorOrdersError && !(priorOrders || []).length;
   const firstOrderDeliveryPricing = getFirstOrderDeliveryPricing(
-    isPickup ? 0 : partnerCost,
+    isPickup ? 0 : calculatedDeliveryFee,
     firstOrderFreeDelivery
   );
   const deliverySummaryConfig = {
     ...getDeliverySummaryConfig(deliverySettings, "Ibadan"),
     deliveryFee: firstOrderDeliveryPricing.customerFee,
+    accessibilitySurcharge: calculateAccessibilitySurcharge({
+      requested: parsed.data.accessibilitySurchargeRequested,
+      fulfillmentType: parsed.data.fulfillmentType,
+      configuredAmount: deliverySettings.accessibilitySurcharge,
+    }),
   };
   const pricingItems = cart.map((row) => ({
     quantity: Number(row?.quantity || 0),
@@ -1004,6 +1016,7 @@ export async function POST(request) {
             packagingFee: Math.round(finalSummary.packagingFee),
             handlingFee: Math.round(finalSummary.handlingFee),
             deliveryFee: Math.round(finalSummary.deliveryFee),
+            accessibilitySurcharge: Math.round(finalSummary.accessibilitySurcharge),
             itemDiscount: Math.round(finalSummary.itemDiscount),
             deliveryDiscount: Math.round(finalSummary.deliveryDiscount),
             discountTotal: Math.round(finalSummary.discountTotal),
@@ -1121,12 +1134,14 @@ export async function POST(request) {
   for (const select of ORDER_SELECT_CANDIDATES) {
     const includePackagingFee = select.includes("packaging_fee");
     const includeHandlingFee = select.includes("handling_fee");
+    const includeAccessibilitySurcharge = select.includes("accessibility_surcharge");
     const orderRow = {
       ...orderRowBase,
       ...(select.includes("delivery_contact_email") ? { delivery_contact_email: parsed.data.deliveryContactEmail || null } : {}),
       ...(select.includes("delivery_city") ? { delivery_city: isPickup ? null : parsed.data.deliveryCity } : {}),
       ...(includePackagingFee ? { packaging_fee: finalSummary.packagingFee } : {}),
       ...(includeHandlingFee ? { handling_fee: finalSummary.handlingFee } : {}),
+      ...(includeAccessibilitySurcharge ? { accessibility_surcharge: finalSummary.accessibilitySurcharge } : {}),
     };
     const result = await admin.from("orders").insert(orderRow).select(select).single();
     if (!result.error) {
@@ -1311,6 +1326,7 @@ export async function POST(request) {
     subtotal: finalSummary.subtotal,
     packaging_fee: finalSummary.packagingFee,
     delivery_fee: finalSummary.deliveryFee,
+    accessibility_surcharge: finalSummary.accessibilitySurcharge,
       discount_total: finalSummary.discountTotal,
       promo_code: finalSummary.promoCode || undefined,
       dispatch_partner: dispatchOption?.name || null,
@@ -1335,6 +1351,7 @@ export async function POST(request) {
         packagingFee: Math.round(orderIns.packaging_fee ?? finalSummary.packagingFee),
         handlingFee: Math.round(orderIns.handling_fee ?? finalSummary.handlingFee),
         deliveryFee: Math.round(orderIns.delivery_fee ?? finalSummary.deliveryFee),
+        accessibilitySurcharge: Math.round(orderIns.accessibility_surcharge ?? finalSummary.accessibilitySurcharge),
         itemDiscount: Math.round(orderIns.item_discount ?? finalSummary.itemDiscount),
         deliveryDiscount: Math.round(orderIns.delivery_discount ?? finalSummary.deliveryDiscount),
         discountTotal: Math.round(orderIns.discount_total ?? finalSummary.discountTotal),
@@ -1385,6 +1402,7 @@ export async function POST(request) {
         packagingFee: Math.round(orderIns.packaging_fee ?? finalSummary.packagingFee),
         handlingFee: Math.round(orderIns.handling_fee ?? finalSummary.handlingFee),
         deliveryFee: Math.round(orderIns.delivery_fee ?? finalSummary.deliveryFee),
+        accessibilitySurcharge: Math.round(orderIns.accessibility_surcharge ?? finalSummary.accessibilitySurcharge),
         itemDiscount: Math.round(orderIns.item_discount ?? finalSummary.itemDiscount),
         deliveryDiscount: Math.round(orderIns.delivery_discount ?? finalSummary.deliveryDiscount),
           discountTotal: Math.round(orderIns.discount_total ?? finalSummary.discountTotal),

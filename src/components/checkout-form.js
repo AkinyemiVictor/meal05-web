@@ -75,6 +75,7 @@ const INITIAL_FORM_STATE = {
   cardExpiry: "",
   cardCvc: "",
   notes: "",
+  accessibilitySurchargeRequested: false,
 };
 
 const PAYMENT_METHOD_LABELS = copy.checkout.paymentMethods.reduce((accumulator, method) => {
@@ -491,6 +492,7 @@ export default function CheckoutForm({
   firstOrderDeliveryPromo = false,
   onProcessingChange,
   onValidationIssuesChange,
+  onAccessibilitySurchargeChange,
 }) {
   const router = useRouter();
   const formRef = useRef(null);
@@ -528,9 +530,15 @@ export default function CheckoutForm({
       if (fulfillmentType === "pickup") return { ...config, deliveryFee: 0 };
       const dispatchOption = dispatchOptions.find(option => String(option.id) === String(selectedDispatchOptionId));
       const pricing = getFirstOrderDeliveryPricing(dispatchOption?.fee, firstOrderDeliveryPromo);
-      return { ...config, deliveryFee: pricing.customerFee };
+      return {
+        ...config,
+        deliveryFee: pricing.customerFee,
+        accessibilitySurcharge: formState.accessibilitySurchargeRequested
+          ? Number(deliverySettings?.accessibilitySurcharge || 0)
+          : 0,
+      };
     },
-    [deliverySettings, formState.city, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo]
+    [deliverySettings, formState.city, formState.accessibilitySurchargeRequested, selectedDispatchOptionId, dispatchOptions, fulfillmentType, firstOrderDeliveryPromo]
   );
   const selectedDispatchOption = useMemo(
     () => dispatchOptions.find(option => String(option.id) === String(selectedDispatchOptionId)) || null,
@@ -873,6 +881,7 @@ export default function CheckoutForm({
   const handleChange = (event) => {
     const { name } = event.target;
     let { value } = event.target;
+    if (name === "accessibilitySurchargeRequested") value = event.target.checked === true;
 
     let nextValue = value;
 
@@ -899,6 +908,7 @@ export default function CheckoutForm({
 
     const nextFormState = { ...formState, [name]: nextValue };
     setFormState((prev) => ({ ...prev, [name]: nextValue }));
+    if (name === "accessibilitySurchargeRequested") onAccessibilitySurchargeChange?.(nextValue === true);
     setFormError(null);
 
     setErrors((prev) => {
@@ -2219,7 +2229,7 @@ export default function CheckoutForm({
             ) : null}
             {!cityServiceMismatch && deliveryArea.available ? (
               <div className="checkout-field__notice" id="checkout-city-fee-note">
-                Delivery to {deliveryArea.matchedName || deliveryArea.zone} is {formatProductPrice(deliveryArea.fee)} before any free-delivery offer.
+                This area is serviceable. Your travel charge is calculated from the confirmed delivery pin and Meal05 fulfilment centre.
               </div>
             ) : null}
             {errors.city ? (
@@ -2318,6 +2328,21 @@ export default function CheckoutForm({
               <DeferredLocationPicker />
             </div>
             {errors.deliveryLocation ? <span className="checkout-field__error" id="checkout-deliveryLocation-error">{errors.deliveryLocation}</span> : null}
+            <label className="checkout-checkbox">
+              <input
+                type="checkbox"
+                name="accessibilitySurchargeRequested"
+                checked={formState.accessibilitySurchargeRequested}
+                onChange={handleChange}
+              />
+              <span>
+                My delivery point needs extra access support (for example, a narrow lane, walk-in access or a difficult entrance).
+                {Number(deliverySettings?.accessibilitySurcharge || 0) > 0
+                  ? ` A separate ${formatProductPrice(deliverySettings.accessibilitySurcharge)} accessibility charge will apply.`
+                  : " The delivery team will review the access requirements."}
+              </span>
+            </label>
+            <p className="checkout-field__notice">A precise pin plus house number, street, area and landmark helps avoid this charge.</p>
           </>}
         {fulfillmentType === "pickup" ? (
           <div className="checkout-field-grid">

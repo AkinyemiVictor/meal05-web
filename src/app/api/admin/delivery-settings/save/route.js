@@ -71,6 +71,7 @@ export async function POST(req) {
 
   const schema = z.object({
     delivery_fee: z.number().nonnegative().max(1_000_000_000),
+    accessibility_surcharge: z.number().nonnegative().max(1_000_000_000),
     free_delivery_threshold: z.number().nonnegative().max(1_000_000_000),
     same_day_enabled: z.boolean(),
     same_day_cutoff_time: z.string().trim().max(5),
@@ -98,6 +99,7 @@ export async function POST(req) {
   const payload = {
     key: DELIVERY_SETTINGS_KEY,
     delivery_fee: Math.round(parsed.data.delivery_fee),
+    accessibility_surcharge: Math.round(parsed.data.accessibility_surcharge),
     free_delivery_threshold: Math.round(parsed.data.free_delivery_threshold),
     same_day_enabled: parsed.data.same_day_enabled,
     same_day_cutoff_time: cutoffTime,

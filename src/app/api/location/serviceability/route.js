@@ -4,6 +4,7 @@ import { checkRateLimit, applyRateLimitHeaders } from "@/lib/api/rate-limit";
 import { getOriginTrustContext } from "@/lib/api/request-origin";
 import { getSupabaseAdminClient } from "@/lib/supabase/server-client";
 import { getDefaultMarket } from "@/lib/market-server";
+import { calculateDistanceBandDeliveryFee } from "@/lib/delivery-pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +68,8 @@ export async function POST(request) {
     });
     if (error) throw error;
     const zone = Array.isArray(data) ? data[0] : null;
+    const distanceMetres = zone ? Math.max(0, Math.round(Number(zone.distance_m || 0))) : null;
+    const deliveryFee = calculateDistanceBandDeliveryFee(distanceMetres);
     return applyRateLimitHeaders(NextResponse.json({
       serviceable: Boolean(zone),
       coordinates: { latitude: parsed.data.latitude, longitude: parsed.data.longitude, accuracy: parsed.data.accuracy ?? null },
@@ -76,10 +79,10 @@ export async function POST(request) {
       zone: zone ? {
         id: zone.zone_id,
         name: zone.zone_name,
-        deliveryFee: Number(zone.delivery_fee || 0),
+        deliveryFee: deliveryFee ?? 0,
         minOrder: zone.min_order == null ? null : Number(zone.min_order),
         eta: zone.eta_note || "",
-        distanceMetres: Math.round(Number(zone.distance_m || 0)),
+        distanceMetres,
       } : null,
     }, { headers: noStore }), limit);
   } catch (error) {

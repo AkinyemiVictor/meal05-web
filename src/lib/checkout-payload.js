@@ -65,6 +65,7 @@ export const buildCheckoutOrderRequest = ({
     fulfillmentType: fulfillmentType === "pickup" ? "pickup" : "delivery",
     note: trimmedText(safeForm.notes ?? safeForm.note),
     paymentMethod: trimmedText(paymentMethod ?? safeForm.paymentMethod),
+    accessibilitySurchargeRequested: safeForm.accessibilitySurchargeRequested === true,
     items: buildCheckoutOrderItems(items),
     tagAcknowledged: tagAcknowledged === true,
   };

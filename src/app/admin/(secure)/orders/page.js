@@ -233,6 +233,15 @@ export default async function AdminOrdersPage({ searchParams }) {
               </section>
 
               <section className={styles.coreSection}>
+                <div className={styles.sectionTitle}><h3>Order charges</h3></div>
+                <dl className={styles.orderFacts}>
+                  <div><dt>Delivery travel charge</dt><dd>{adminFormatters.currency(order.deliveryFee || 0)}</dd></div>
+                  <div><dt>Accessibility surcharge</dt><dd>{adminFormatters.currency(order.accessibilitySurcharge || 0)}</dd></div>
+                  <div><dt>Order total</dt><dd>{adminFormatters.currency(order.total)}</dd></div>
+                </dl>
+              </section>
+
+              <section className={styles.coreSection}>
                 <div className={styles.sectionTitle}>
                   <h3>Items</h3>
                   <span>{selectedDetail.items.length} line{selectedDetail.items.length === 1 ? "" : "s"}</span>
