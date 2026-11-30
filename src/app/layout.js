@@ -15,7 +15,6 @@ import CartFeedbackBar from "@/components/cart-feedback-bar";
 import Meal05Header from "@/components/meal05-header";
 import MobileBottomNav from "@/components/mobile-bottom-nav";
 import NoticeProvider from "@/components/notice-provider";
-import PageScaler from "@/components/page-scaler";
 import SiteNotificationPopup from "@/components/site-notification-popup";
 
 const GOOGLE_ANALYTICS_ID = "G-LYL783RTRN";
@@ -78,13 +77,11 @@ export default function RootLayout({ children }) {
         </Script>
         <NoticeProvider>
           <SiteNotificationPopup />
-          <PageScaler>
-            <Meal05Header />
-            <div className="layout-main">
-              {children}
-            </div>
-            <Footer />
-          </PageScaler>
+          <Meal05Header />
+          <div className="layout-main">
+            {children}
+          </div>
+          <Footer />
         </NoticeProvider>
         <Suspense fallback={null}>
           <MobileBottomNav />
