@@ -8,7 +8,7 @@
     "scripts": {
         "dev": "next dev",
         "dev:fresh": "node scripts/clean-next-cache.mjs && next dev",
-        "build": "next build",
+        "build": "next build --webpack",
         "start": "next start",
         "lint": "node --max-old-space-size=4096 ./node_modules/eslint/bin/eslint.js --cache",
         "test": "node --test",

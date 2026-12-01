@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 
 const SCALE_TRIGGER_WIDTH = 620;
 const SCALE_BASE_WIDTH = 620;
@@ -12,24 +11,15 @@ const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export default function PageScaler({ children }) {
-  const pathname = usePathname();
   const innerRef = useRef(null);
-  // Cart and checkout have purpose-built mobile layouts. Scaling them down makes
-  // their item controls and order totals unnecessarily small on real phones.
-  const disableScaling = pathname === "/cart" || pathname?.startsWith("/checkout");
   const [scaleState, setScaleState] = useState({
     scale: 1,
     scaledDocHeight: null,
-    unscaledViewportHeight: null,
     isScaling: false,
   });
 
   useIsomorphicLayoutEffect(() => {
     if (typeof window === "undefined") return undefined;
-    if (disableScaling) {
-      setScaleState({ scale: 1, scaledDocHeight: null, unscaledViewportHeight: null, isScaling: false });
-      return undefined;
-    }
 
     let rafId = 0;
 
@@ -39,7 +29,7 @@ export default function PageScaler({ children }) {
       const shouldScale = width <= SCALE_TRIGGER_WIDTH;
 
       if (!shouldScale) {
-        setScaleState({ scale: 1, scaledDocHeight: null, unscaledViewportHeight: null, isScaling: false });
+        setScaleState({ scale: 1, scaledDocHeight: null, isScaling: false });
         return;
       }
 
@@ -52,7 +42,6 @@ export default function PageScaler({ children }) {
       setScaleState({
         scale: nextScale,
         scaledDocHeight: `${nextHeight}px`,
-        unscaledViewportHeight: `${Math.ceil(window.innerHeight / nextScale)}px`,
         isScaling: true,
       });
     };
@@ -80,7 +69,7 @@ export default function PageScaler({ children }) {
       resizeObserver.disconnect();
       window.removeEventListener("resize", scheduleMeasure);
     };
-  }, [disableScaling]);
+  }, []);
 
   const style = scaleState.isScaling
     ? {
@@ -92,12 +81,12 @@ export default function PageScaler({ children }) {
 
   return (
     <div
-      className={`page-scale-outer${disableScaling ? " page-scale-outer--no-scale" : ""}`}
+      className="page-scale-outer"
       style={style}
     >
       <div
         ref={innerRef}
-        className={`page-scale-inner${disableScaling ? " page-scale-inner--no-scale" : ""}`}
+        className="page-scale-inner"
       >
         {children}
       </div>
