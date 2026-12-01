@@ -72,7 +72,7 @@ const recoveryBlockedApiResponse = (requestId = "") => {
   return applyRequestId(response, requestId);
 };
 
-export async function middleware(request) {
+export async function proxy(request) {
   const { pathname } = request.nextUrl || {};
   const url = request.nextUrl.clone();
   const host = request.headers.get("x-forwarded-host") || request.nextUrl.hostname || request.headers.get("host") || "";
