@@ -83,13 +83,15 @@ test("wallet and quantity errors use flow-specific messages", () => {
   assert.doesNotMatch(checkoutForm, /Maximum is 10/);
 });
 
-test("checkout routes through OPay details to a dedicated transfer confirmation page", () => {
+test("checkout routes through OPay details without requesting payer bank details", () => {
   const checkoutForm = read("src/components/checkout-form.js");
   const paymentPage = read("src/app/checkout/payment/page.js");
   const providerPage = read("src/app/checkout/payment/[providerCode]/page.js");
   const confirmationPage = read("src/app/checkout/payment/[providerCode]/confirm/page.js");
 
   assert.match(checkoutForm, /router\.push\("\/checkout\/payment\/opay_transfer"\)/);
+  assert.doesNotMatch(checkoutForm, /payment\/\$\{providerCode\}\/confirm/);
+  assert.match(checkoutForm, /router\.replace\("\/account\/orders\?payment=pending"\)/);
   assert.match(paymentPage, /redirect\("\/checkout\/payment\/opay_transfer"\)/);
   assert.doesNotMatch(paymentPage, /Moniepoint|radiogroup|Choose payment method/);
   assert.match(providerPage, /available:\s*false/);
@@ -99,13 +101,13 @@ test("checkout routes through OPay details to a dedicated transfer confirmation 
   assert.match(providerPage, /Tap amount to copy/);
   assert.doesNotMatch(providerPage, /fa-regular fa-copy/);
   assert.doesNotMatch(providerPage, /copied \? "fa-solid fa-check"/);
-  assert.match(providerPage, /router\.push\(`\/checkout\/payment\/\$\{providerCode\}\/confirm`\)/);
-  assert.match(confirmationPage, /We are confirming your transfer\. You will receive a notification once your payment has been confirmed\./);
-  assert.match(confirmationPage, /Transfer submitted/);
-  assert.doesNotMatch(confirmationPage, /Payment received/);
-  assert.match(confirmationPage, /IconMoodSmile/);
+  assert.match(providerPage, /router\.replace\("\/account\/orders\?payment=pending"\)/);
+  assert.match(providerPage, /awaiting_transfer for authorised staff to verify/);
+  assert.doesNotMatch(providerPage, /persistManualTransferConfirmation/);
+  assert.match(confirmationPage, /router\.replace\("\/account\/orders\?payment=pending"\)/);
+  assert.doesNotMatch(confirmationPage, /ManualTransferConfirmationForm/);
+  assert.doesNotMatch(confirmationPage, /\/api\/payments\/bank-transfer\/submit/);
   assert.match(providerPage, /IconBuildingBank/);
-  assert.match(confirmationPage, /role="alertdialog"/);
   assert.match(providerPage, />\s*Secured\s*</);
   assert.match(providerPage, /opay logo\.svg/);
   assert.match(providerPage, /alt="OPay"/);

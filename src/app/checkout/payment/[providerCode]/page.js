@@ -14,7 +14,11 @@ import {
   logCheckoutApiError,
   logCheckoutNetworkError,
 } from "@/lib/checkout-payload";
-import { persistManualTransferConfirmation } from "@/lib/payments/manual-transfer-confirmation-storage";
+import {
+  clearPendingCheckoutPayment,
+  clearStoredCart,
+  clearStoredPromo,
+} from "@/lib/checkout";
 import {
   fetchWithNetworkRetry,
   getNetworkErrorMessage,
@@ -407,23 +411,14 @@ export default function ProviderPaymentPage() {
     void createOrderAndPayment();
   }, [createOrderAndPayment, pending, provider, providerStatus, status]);
 
-  const continueToConfirmation = () => {
-    const payment = transferDetails?.payment || {};
-    const amount = Number(payment.amount ?? transferDetails?.order?.summary?.total ?? pending?.summary?.total ?? 0) || 0;
-    const saved = persistManualTransferConfirmation({
-      providerCode,
-      paymentId: payment.id,
-      amount,
-      currency: payment.currency || "NGN",
-      orderId: transferDetails?.order?.orderId,
-      defaultPayerAccountName: pending?.form?.fullName || "",
-    });
-
-    if (!saved) {
-      setMessage("Unable to open transfer confirmation. Please refresh and try again.");
-      return;
-    }
-    router.push(`/checkout/payment/${providerCode}/confirm`);
+  const completeTransferHandoff = () => {
+    // The optional payer-details reconciliation step is temporarily disabled.
+    // Do not submit fabricated account data: the initialized payment stays in
+    // awaiting_transfer for authorised staff to verify against the bank record.
+    clearStoredCart();
+    clearStoredPromo();
+    clearPendingCheckoutPayment();
+    router.replace("/account/orders?payment=pending");
   };
 
   if (status === "loading" || status === "preparing" || status === "reconciling") {
@@ -486,7 +481,7 @@ export default function ProviderPaymentPage() {
         pending={pending}
         busy={busy}
         message={message}
-        onContinue={continueToConfirmation}
+        onContinue={completeTransferHandoff}
       />
     </TransferShell>
   );

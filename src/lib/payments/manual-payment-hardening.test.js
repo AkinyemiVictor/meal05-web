@@ -61,14 +61,15 @@ test("transfer reconciliation form collects real values and explicit exact-amoun
   assert.doesNotMatch(submitRoute, /exactAmountConfirmed:\s*true/);
 });
 
-test("manual transfer confirmation is isolated on a dedicated authenticated handoff page", () => {
-  assert.match(paymentPage, /persistManualTransferConfirmation/);
-  assert.match(paymentPage, /router\.push\(`\/checkout\/payment\/\$\{providerCode\}\/confirm`\)/);
+test("manual transfer reconciliation is disabled without fabricating payer details", () => {
+  assert.doesNotMatch(paymentPage, /persistManualTransferConfirmation/);
   assert.doesNotMatch(paymentPage, /ManualTransferConfirmationForm/);
-  assert.match(confirmationPage, /ManualTransferConfirmationForm/);
-  assert.match(confirmationPage, /\/api\/payments\/bank-transfer\/submit/);
-  assert.match(confirmationPage, /Authorization: `Bearer \$\{token\}`/);
+  assert.match(paymentPage, /awaiting_transfer for authorised staff to verify/);
+  assert.match(paymentPage, /router\.replace\("\/account\/orders\?payment=pending"\)/);
+  assert.doesNotMatch(confirmationPage, /ManualTransferConfirmationForm/);
+  assert.doesNotMatch(confirmationPage, /\/api\/payments\/bank-transfer\/submit/);
   assert.match(confirmationPage, /clearManualTransferConfirmation\(\)/);
+  assert.match(confirmationPage, /router\.replace\("\/account\/orders\?payment=pending"\)/);
   assert.match(confirmationStorage, /window\.sessionStorage/);
   assert.doesNotMatch(confirmationStorage, /localStorage/);
 });

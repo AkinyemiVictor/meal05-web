@@ -7,11 +7,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import DeferredLocationPicker from "@/components/deferred-location-picker";
 import TagBuyProgress from "@/components/tag-buy-progress";
-import { persistManualTransferConfirmation } from "@/lib/payments/manual-transfer-confirmation-storage";
-
 import copy from "@/data/copy";
 import {
   applyStoredPromoToSummary,
+  clearPendingCheckoutPayment,
   clearStoredPromo,
   clearStoredCart,
   computeCartSummary,
@@ -1927,24 +1926,12 @@ export default function CheckoutForm({
   };
 
   const openTransferConfirmation = () => {
-    const payment = transferDetails?.payment || {};
-    const providerCode = String(
-      transferDetails?.provider?.code || payment.provider_code || DEFAULT_GATEWAY_PAYMENT_METHOD
-    );
-    const saved = persistManualTransferConfirmation({
-      providerCode,
-      paymentId: payment.id,
-      amount: payment.amount ?? transferDetails?.order?.summary?.total,
-      currency: payment.currency || "NGN",
-      orderId: transferDetails?.order?.orderId,
-      defaultPayerAccountName: transferDetails?.order?.fullName || "",
-    });
-
-    if (!saved) {
-      showSubmitError("Unable to open transfer confirmation. Please try again.");
-      return;
-    }
-    router.push(`/checkout/payment/${providerCode}/confirm`);
+    // Keep the older in-form transfer handoff consistent with the dedicated
+    // OPay page while payer-bank reconciliation is disabled.
+    clearStoredCart();
+    clearStoredPromo();
+    clearPendingCheckoutPayment();
+    router.replace("/account/orders?payment=pending");
   };
 
   if (result) {
